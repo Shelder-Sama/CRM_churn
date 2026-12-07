@@ -323,7 +323,7 @@ with tab2:
         summary_table["Facture_Moy"] = summary_table["Facture_Moy"].round(2)
         summary_table["Risque_Moy"] = summary_table["Risque_Moy"].round(1)
         summary_table["Revenu_Expose"] = summary_table["Revenu_Expose"].round(2)
-        st.dataframe(summary_table, use_container_stretch=True, hide_index=True)
+        st.dataframe(summary_table, width = "stretch", hide_index=True)
 
 with tab3:
     st.subheader("Inspecter un abonné prioritaire")
@@ -358,7 +358,7 @@ with tab3:
     available_cols = [c for c in table_cols if c in filtered.columns]
     sorted_filtered = filtered[available_cols].sort_values("Churn_Pct", ascending=False)
 
-    st.dataframe(sorted_filtered, use_container_stretch=True, hide_index=True)
+    st.dataframe(sorted_filtered, width = "stretch", hide_index=True)
 
     st.download_button(
         label="⬇️ Télécharger la liste ciblée (CSV)",
