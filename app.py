@@ -245,7 +245,7 @@ with tab1:
             height=360,
             margin=dict(l=10, r=55, t=20, b=30),
         )
-        st.plotly_chart(fig_seg, use_container_stretch=True)
+        st.plotly_chart(fig_seg, width = "stretch")
 
     with c_right:
         st.subheader("Répartition du risque par type de contrat")
