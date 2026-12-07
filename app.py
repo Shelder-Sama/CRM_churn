@@ -272,7 +272,7 @@ with tab1:
             margin=dict(l=10, r=10, t=20, b=30),
             legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="right", x=1),
         )
-        st.plotly_chart(fig_hist, use_container_stretch=True)
+        st.plotly_chart(fig_hist, width = "stretch")
 
 with tab2:
     col_a, col_b = st.columns(2)
@@ -304,7 +304,7 @@ with tab2:
             height=380,
             margin=dict(l=10, r=10, t=20, b=30),
         )
-        st.plotly_chart(fig_scat, use_container_stretch=True)
+        st.plotly_chart(fig_scat, width = "stretch")
 
     with col_b:
         st.subheader("Synthèse par segment")
