@@ -245,7 +245,7 @@ with tab1:
             height=360,
             margin=dict(l=10, r=55, t=20, b=30),
         )
-        st.plotly_chart(fig_seg, use_container_width=True)
+        st.plotly_chart(fig_seg, use_container_stretch=True)
 
     with c_right:
         st.subheader("Répartition du risque par type de contrat")
@@ -272,7 +272,7 @@ with tab1:
             margin=dict(l=10, r=10, t=20, b=30),
             legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="right", x=1),
         )
-        st.plotly_chart(fig_hist, use_container_width=True)
+        st.plotly_chart(fig_hist, use_container_stretch=True)
 
 with tab2:
     col_a, col_b = st.columns(2)
@@ -304,7 +304,7 @@ with tab2:
             height=380,
             margin=dict(l=10, r=10, t=20, b=30),
         )
-        st.plotly_chart(fig_scat, use_container_width=True)
+        st.plotly_chart(fig_scat, use_container_stretch=True)
 
     with col_b:
         st.subheader("Synthèse par segment")
@@ -323,7 +323,7 @@ with tab2:
         summary_table["Facture_Moy"] = summary_table["Facture_Moy"].round(2)
         summary_table["Risque_Moy"] = summary_table["Risque_Moy"].round(1)
         summary_table["Revenu_Expose"] = summary_table["Revenu_Expose"].round(2)
-        st.dataframe(summary_table, use_container_width=True, hide_index=True)
+        st.dataframe(summary_table, use_container_stretch=True, hide_index=True)
 
 with tab3:
     st.subheader("Inspecter un abonné prioritaire")
@@ -358,7 +358,7 @@ with tab3:
     available_cols = [c for c in table_cols if c in filtered.columns]
     sorted_filtered = filtered[available_cols].sort_values("Churn_Pct", ascending=False)
 
-    st.dataframe(sorted_filtered, use_container_width=True, hide_index=True)
+    st.dataframe(sorted_filtered, use_container_stretch=True, hide_index=True)
 
     st.download_button(
         label="⬇️ Télécharger la liste ciblée (CSV)",
