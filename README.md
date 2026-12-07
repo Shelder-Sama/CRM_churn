@@ -1,4 +1,4 @@
-# 📡 Pilotage du Churn & Rétention Abonnés Télécoms
+#  Pilotage du Churn & Rétention Abonnés Télécoms
 
 Application interactive de scoring d'attrition client (churn), de segmentation comportementale et de priorisation du revenu mensuel exposé, développée en Python et déployée sur Streamlit Community Cloud.
 
@@ -6,7 +6,7 @@ Application interactive de scoring d'attrition client (churn), de segmentation c
 
 ---
 
-## 🎯 Objectif métier
+##  Objectif métier
 
 Dans le secteur des télécommunications, retenir un abonné coûte nettement moins cher que d'en acquérir un nouveau. Cet outil permet aux équipes CRM et Marketing de :
 1. **Identifier les abonnés à haut risque de départ** à partir de leurs usages, contrats et facturation.
@@ -15,7 +15,7 @@ Dans le secteur des télécommunications, retenir un abonné coûte nettement mo
 
 ---
 
-## 🧠 Architecture & Méthodologie Data
+##  Architecture & Méthodologie Data
 
 Le pipeline complet (`src/pipeline.py`) repose sur le jeu de données *Telco Customer Churn* (7 043 abonnés) :
 
@@ -28,7 +28,7 @@ Le pipeline complet (`src/pipeline.py`) repose sur le jeu de données *Telco Cus
 
 ---
 
-## 🖥️ Fonctionnalités de l'application (`app.py`)
+##  Fonctionnalités de l'application (`app.py`)
 
 * **Filtres dynamiques & seuil ajustable :** sélection par segment K-Means, type de contrat, niveau de risque et seuil de probabilité de départ.
 * **Vue direction :** indicateurs clés (abonnés ciblés, revenu mensuel exposé, risque moyen, panier moyen) et répartition du risque par segment et contrat.
@@ -37,7 +37,7 @@ Le pipeline complet (`src/pipeline.py`) repose sur le jeu de données *Telco Cus
 
 ---
 
-## ⚙️ Installation et exécution en local
+##  Installation et exécution en local
 
 ```bash
 # Cloner le dépôt
