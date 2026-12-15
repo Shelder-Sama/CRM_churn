@@ -10,13 +10,11 @@
   --serif: "EB Garamond", Garamond, Georgia, serif;
 }
 
-.block-container { padding-top: 2.2rem; padding-bottom: 2rem; max-width: 1400px; }
+.block-container { padding-top: 3.6rem; padding-bottom: 2rem; max-width: 1400px; }
 
 /* En-tête façon page d'accueil Campus Pro */
 .header { display: flex; justify-content: space-between; align-items: flex-end;
           gap: 24px; margin-bottom: 1.6rem; flex-wrap: wrap; }
-.eyebrow { font-size: .82rem; color: var(--muted); text-transform: uppercase;
-           letter-spacing: .18em; margin-bottom: .5rem; }
 .page-title { font-family: var(--serif); font-size: 2.6rem; font-weight: 500; color: var(--ink);
               margin: 0; line-height: 1.1; letter-spacing: -.01em; }
 .page-title em { color: var(--coral); font-style: italic; }

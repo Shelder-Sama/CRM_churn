@@ -202,7 +202,6 @@ st.markdown(
     f"""
     <div class="header">
         <div>
-            <div class="eyebrow">Télécoms · CRM × Rétention × Abonnés</div>
             <div class="page-title">Des abonnés à risque.<br><em>Des actions</em> pour les retenir.</div>
             <div class="page-sub">Qui risque de partir, ce que cela représente, et quelle action mener en priorité.</div>
         </div>
