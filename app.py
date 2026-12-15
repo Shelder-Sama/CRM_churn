@@ -83,6 +83,17 @@ def fr(val: float, decimals: int = 0) -> str:
     return f"{val:,.{decimals}f}".replace(",", " ").replace(".", ",")
 
 
+def pct(val: float) -> str:
+    """Pourcentage lisible : 1 décimale sous 10 %, « moins de 0,1 » pour les toutes petites parts."""
+    if 0 < val < 0.1:
+        return "moins de 0,1"
+    return fr(val, 1 if val < 10 else 0)
+
+
+def abonnes(n: int) -> str:
+    return f"{fr(n)} abonné" + ("s" if n > 1 else "")
+
+
 def style_fig(fig: go.Figure, height: int = 340) -> go.Figure:
     fig.update_layout(
         template="plotly_dark",
@@ -221,14 +232,14 @@ bill = filtered["MonthlyCharges"].mean() if n else 0.0
 
 k1, k2, k3, k4 = st.columns(4)
 k1.markdown(
-    kpi("Abonnés ciblés", fr(n), f"<b>{fr(n / base_n * 100, 1)} %</b> de la base ({fr(base_n)})"),
+    kpi("Abonnés ciblés", fr(n), f"<b>{pct(n / base_n * 100)} %</b> de la base ({fr(base_n)})"),
     unsafe_allow_html=True,
 )
 k2.markdown(
     kpi(
         "Revenu exposé",
         f"{fr(exposed)} $",
-        f"<b>{fr(exposed / base_exposed * 100 if base_exposed else 0, 0)} %</b> du total exposé",
+        f"<b>{pct(exposed / base_exposed * 100 if base_exposed else 0)} %</b> du total exposé",
         accent=True,
     ),
     unsafe_allow_html=True,
@@ -275,16 +286,35 @@ actions = (
 )
 actions["Part"] = actions["Revenu"] / exposed if exposed else 0.0
 top_action = actions.iloc[0]
-share_monthly = (filtered["Contrat"] == "Mensuel").mean() * 100
+# Chaque phrase n'est affichée que si elle apporte une information (pas d'évidence
+# du type « 100 % du revenu » quand un seul segment est sélectionné).
+points = []
+if n < 30:
+    points.append(f"Sélection réduite ({abonnes(n)}) : chiffres à lire comme indicatifs.")
+if len(seg_df) > 1:
+    points.append(
+        f"Le segment <b>{top_seg['Segment_Client']}</b> concentre <b>{pct(top_seg['Part'] * 100)} %</b> du revenu exposé."
+    )
+else:
+    points.append(
+        ("Cet abonné représente" if n == 1 else f"Ces {abonnes(n)} représentent") + " <b>"
+        + f"{pct(exposed / base_exposed * 100 if base_exposed else 0)} %</b> "
+        f"du revenu exposé de toute la base."
+    )
+if filtered["Contrat"].nunique() > 1:
+    share_monthly = (filtered["Contrat"] == "Mensuel").mean() * 100
+    points.append(f"<b>{pct(share_monthly)} %</b> des abonnés ciblés sont en contrat mensuel.")
+if len(actions) > 1:
+    points.append(
+        f"Action prioritaire (plus gros revenu exposé) : <b>{top_action['Action_Recommandee']}</b> "
+        f"({abonnes(int(top_action['Abonnes']))}, {fr(top_action['Revenu'])} $ exposés par mois, "
+        f"{pct(top_action['Part'] * 100)} % de la sélection)."
+    )
+else:
+    points.append(f"Action suggérée pour toute la sélection : <b>{top_action['Action_Recommandee']}</b>.")
 
 st.markdown(
-    f"""
-    <div class="insight"><span class="insight-tag">À retenir</span>
-    Le segment <b>{top_seg["Segment_Client"]}</b> concentre <b>{fr(top_seg["Part"] * 100)} %</b> du revenu exposé ;
-    <b>{fr(share_monthly)} %</b> des abonnés ciblés sont en contrat mensuel.
-    Action prioritaire (plus gros revenu exposé) : <b>{top_action["Action_Recommandee"]}</b>
-    ({fr(top_action["Abonnes"])} abonnés, {fr(top_action["Revenu"])} $ exposés par mois).</div>
-    """,
+    f'<div class="insight"><span class="insight-tag">À retenir</span>{" ".join(points)}</div>',
     unsafe_allow_html=True,
 )
 
