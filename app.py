@@ -149,19 +149,27 @@ base_exposed = df["Expected_Monthly_Revenue_At_Risk"].sum()
 SEGMENTS = sorted(df["Segment_Client"].dropna().unique().tolist())
 CONTRACTS = [c for c in CONTRACT_ORDER if c in set(df["Contrat"])]
 RISKS = [r for r in RISK_ORDER if r in set(df["Risk_Level"])]
+# Listes déroulantes à choix unique : chaque option correspond à une liste de valeurs.
+SEGMENT_CHOICES = {"Tous les segments": SEGMENTS, **{seg: [seg] for seg in SEGMENTS}}
+CONTRACT_CHOICES = {"Tous les contrats": CONTRACTS, **{c: [c] for c in CONTRACTS}}
+RISK_CHOICES = {
+    "Élevé et moyen": [r for r in ("Élevé", "Moyen") if r in RISKS],
+    **{r: [r] for r in RISKS},
+    "Tous les niveaux": RISKS,
+}
 DEFAULTS = {
-    "f_segments": SEGMENTS,
-    "f_contracts": CONTRACTS,
-    "f_risks": [r for r in ("Élevé", "Moyen") if r in RISKS],
+    "f_segment": "Tous les segments",
+    "f_contract": "Tous les contrats",
+    "f_risk": "Élevé et moyen",
     "f_threshold": 50,
 }
 for key, value in DEFAULTS.items():
-    st.session_state.setdefault(key, list(value) if isinstance(value, list) else value)
+    st.session_state.setdefault(key, value)
 
 
 def reset_filters() -> None:
     for key, value in DEFAULTS.items():
-        st.session_state[key] = list(value) if isinstance(value, list) else value
+        st.session_state[key] = value
 
 
 with st.sidebar:
@@ -172,9 +180,9 @@ with st.sidebar:
         unsafe_allow_html=True,
     )
 
-    selected_segments = st.pills("Segments clients", SEGMENTS, selection_mode="multi", key="f_segments")
-    selected_contracts = st.pills("Type de contrat", CONTRACTS, selection_mode="multi", key="f_contracts")
-    selected_risks = st.pills("Niveau de risque", RISKS, selection_mode="multi", key="f_risks")
+    segment_choice = st.selectbox("Segment client", list(SEGMENT_CHOICES), key="f_segment")
+    contract_choice = st.selectbox("Type de contrat", list(CONTRACT_CHOICES), key="f_contract")
+    risk_choice = st.selectbox("Niveau de risque", list(RISK_CHOICES), key="f_risk")
     threshold = st.slider(
         "Probabilité de churn minimale",
         min_value=10,
@@ -200,9 +208,9 @@ with st.sidebar:
     )
 
 filtered = df[
-    df["Segment_Client"].isin(selected_segments or [])
-    & df["Contrat"].isin(selected_contracts or [])
-    & df["Risk_Level"].isin(selected_risks or [])
+    df["Segment_Client"].isin(SEGMENT_CHOICES[segment_choice])
+    & df["Contrat"].isin(CONTRACT_CHOICES[contract_choice])
+    & df["Risk_Level"].isin(RISK_CHOICES[risk_choice])
     & (df["Churn_Probability"] >= threshold)
 ].copy()
 
