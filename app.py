@@ -1,6 +1,8 @@
 from pathlib import Path
+
 import pandas as pd
 import plotly.express as px
+import plotly.graph_objects as go
 import streamlit as st
 
 st.set_page_config(
@@ -10,48 +12,53 @@ st.set_page_config(
     initial_sidebar_state="expanded",
 )
 
-# Style visuel léger et propre pour les cartes KPI et titres
+# ---------------------------------------------------------------------------
+# Charte graphique
+# ---------------------------------------------------------------------------
+PRIMARY = "#3B5BDB"
+INK = "#1F2937"
+MUTED = "#6B7280"
+GRID = "#EEF1F6"
+
+RISK_COLORS = {"Élevé": "#E8590C", "Moyen": "#F59F00", "Faible": "#A5B4C8"}
+RISK_ORDER = ["Élevé", "Moyen", "Faible"]
+
+CONTRACT_LABELS = {"Month-to-month": "Mensuel", "One year": "1 an", "Two year": "2 ans"}
+CONTRACT_ORDER = ["Mensuel", "1 an", "2 ans"]
+CONTRACT_COLORS = {"Mensuel": "#3B5BDB", "1 an": "#91A7FF", "2 ans": "#DBE4FF"}
+
 st.markdown(
-    """
+    f"""
     <style>
-        .block-container {
-            padding-top: 1.6rem;
-            padding-bottom: 2.5rem;
-        }
-        .kpi-card {
-            background-color: #FFFFFF;
-            border: 1px solid #E5E7EB;
-            border-left: 4px solid #2563EB;
-            border-radius: 10px;
-            padding: 14px 16px;
-            box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
-        }
-        .kpi-card.danger {
-            border-left-color: #DC2626;
-        }
-        .kpi-card.warning {
-            border-left-color: #D97706;
-        }
-        .kpi-card.success {
-            border-left-color: #059669;
-        }
-        .kpi-label {
-            font-size: 0.82rem;
-            color: #6B7280;
-            font-weight: 600;
-            text-transform: uppercase;
-            letter-spacing: 0.03em;
-        }
-        .kpi-value {
-            font-size: 1.65rem;
-            font-weight: 700;
-            color: #111827;
-            margin: 4px 0 2px 0;
-        }
-        .kpi-sub {
-            font-size: 0.80rem;
-            color: #4B5563;
-        }
+        .block-container {{ padding-top: 2rem; padding-bottom: 3rem; max-width: 1400px; }}
+        h1, h2, h3, h4 {{ letter-spacing: -0.01em; color: {INK}; }}
+
+        .eyebrow {{ font-size: .75rem; font-weight: 700; color: {PRIMARY};
+                    text-transform: uppercase; letter-spacing: .08em; margin-bottom: .2rem; }}
+        .page-title {{ font-size: 1.9rem; font-weight: 750; color: {INK}; margin: 0; line-height: 1.2; }}
+        .page-sub {{ color: {MUTED}; font-size: .98rem; margin: .35rem 0 1.4rem 0; }}
+
+        .kpi {{ background: #FFFFFF; border: 1px solid #E6E9F0; border-radius: 12px;
+                padding: 16px 18px; height: 100%; }}
+        .kpi-label {{ font-size: .78rem; color: {MUTED}; font-weight: 600; }}
+        .kpi-value {{ font-size: 1.75rem; font-weight: 750; color: {INK}; margin: 6px 0 2px 0;
+                      font-variant-numeric: tabular-nums; }}
+        .kpi-value.accent {{ color: #D9480F; }}
+        .kpi-sub {{ font-size: .8rem; color: {MUTED}; }}
+
+        .card-title {{ font-size: 1rem; font-weight: 700; color: {INK}; margin-bottom: .1rem; }}
+        .card-sub {{ font-size: .82rem; color: {MUTED}; margin-bottom: .4rem; }}
+
+        .badge {{ display: inline-block; padding: 2px 10px; border-radius: 999px;
+                  font-size: .78rem; font-weight: 700; color: #FFFFFF; }}
+        .factor {{ display: inline-block; background: #F4F6FA; border: 1px solid #E6E9F0;
+                   border-radius: 8px; padding: 4px 10px; margin: 0 6px 6px 0;
+                   font-size: .85rem; color: {INK}; }}
+        .action {{ background: #EDF2FF; border-left: 4px solid {PRIMARY}; border-radius: 8px;
+                   padding: 12px 14px; color: {INK}; font-size: .95rem; }}
+
+        section[data-testid="stSidebar"] .sidebar-title {{ font-weight: 700; font-size: 1rem; color: {INK}; }}
+        div[data-testid="stTabs"] button p {{ font-size: .95rem; font-weight: 600; }}
     </style>
     """,
     unsafe_allow_html=True,
@@ -60,13 +67,9 @@ st.markdown(
 DATA_PATH = Path(__file__).resolve().parent / "data" / "scored_customers.csv"
 
 
-@st.cache_data
-def load_data(path: Path) -> pd.DataFrame:
-    df = pd.read_csv(path)
-    df["Churn_Pct"] = (df["Churn_Probability"] * 100).round(1)
-    return df
-
-
+# ---------------------------------------------------------------------------
+# Données et utilitaires
+# ---------------------------------------------------------------------------
 def suggest_retention_action(row: pd.Series) -> str:
     if row.get("Contract") == "Month-to-month" and row.get("tenure", 99) <= 6:
         return "Offre contrat 12 mois + geste de bienvenue"
@@ -77,10 +80,51 @@ def suggest_retention_action(row: pd.Series) -> str:
     return "Suivi proactif satisfaction & revue forfait"
 
 
-def fmt_num(val: float, decimals: int = 0) -> str:
-    if decimals == 0:
-        return f"{val:,.0f}".replace(",", " ")
-    return f"{val:,.{decimals}f}".replace(",", " ")
+@st.cache_data
+def load_data(path: Path) -> pd.DataFrame:
+    df = pd.read_csv(path)
+    df["Churn_Pct"] = (df["Churn_Probability"] * 100).round(1)
+    df["Contrat"] = df["Contract"].map(CONTRACT_LABELS).fillna(df["Contract"])
+    df["Action_Recommandee"] = df.apply(suggest_retention_action, axis=1)
+    return df
+
+
+def fr(val: float, decimals: int = 0) -> str:
+    """Format français : espace fine pour les milliers, virgule décimale."""
+    s = f"{val:,.{decimals}f}"
+    return s.replace(",", " ").replace(".", ",")
+
+
+def style_fig(fig: go.Figure, height: int = 340) -> go.Figure:
+    fig.update_layout(
+        template="plotly_white",
+        height=height,
+        margin=dict(l=4, r=12, t=8, b=8),
+        font=dict(family="Source Sans Pro, Source Sans 3, sans-serif", size=12, color=INK),
+        paper_bgcolor="rgba(0,0,0,0)",
+        plot_bgcolor="rgba(0,0,0,0)",
+        separators=", ",
+        hoverlabel=dict(bgcolor="white", font_size=12),
+        legend=dict(orientation="h", yanchor="bottom", y=1.0, xanchor="left", x=0, title_text=""),
+    )
+    fig.update_xaxes(gridcolor=GRID, zeroline=False, linecolor="#D5DAE3")
+    fig.update_yaxes(gridcolor=GRID, zeroline=False)
+    return fig
+
+
+def card_header(title: str, sub: str = "") -> None:
+    st.markdown(
+        f'<div class="card-title">{title}</div>' + (f'<div class="card-sub">{sub}</div>' if sub else ""),
+        unsafe_allow_html=True,
+    )
+
+
+def kpi(label: str, value: str, sub: str, accent: bool = False) -> str:
+    cls = "kpi-value accent" if accent else "kpi-value"
+    return (
+        f'<div class="kpi"><div class="kpi-label">{label}</div>'
+        f'<div class="{cls}">{value}</div><div class="kpi-sub">{sub}</div></div>'
+    )
 
 
 if not DATA_PATH.exists():
@@ -88,133 +132,99 @@ if not DATA_PATH.exists():
     st.stop()
 
 df = load_data(DATA_PATH)
-df["Action_Recommandee"] = df.apply(suggest_retention_action, axis=1)
 
-# --- Barre latérale ---
+# ---------------------------------------------------------------------------
+# Barre latérale
+# ---------------------------------------------------------------------------
 with st.sidebar:
-    st.markdown("### 🎛️ Paramètres de pilotage")
+    st.markdown('<div class="sidebar-title">Paramètres de pilotage</div>', unsafe_allow_html=True)
     st.caption("Filtre le portefeuille et ajuste le seuil de déclenchement d'une action rétention.")
 
     segments = sorted(df["Segment_Client"].dropna().unique().tolist())
-    selected_segments = st.multiselect(
-        "Segments clients (K-Means)",
-        options=segments,
-        default=segments,
+    selected_segments = st.pills(
+        "Segments clients", options=segments, default=segments, selection_mode="multi"
     )
 
-    contracts = sorted(df["Contract"].dropna().unique().tolist())
-    selected_contracts = st.multiselect(
-        "Types de contrat",
-        options=contracts,
-        default=contracts,
+    contracts = [c for c in CONTRACT_ORDER if c in df["Contrat"].unique()]
+    selected_contracts = st.pills(
+        "Type de contrat", options=contracts, default=contracts, selection_mode="multi"
     )
 
-    risk_levels = ["Élevé", "Moyen", "Faible"]
-    available_risks = [r for r in risk_levels if r in df["Risk_Level"].dropna().unique()]
-    selected_risks = st.multiselect(
-        "Niveaux de risque",
+    available_risks = [r for r in RISK_ORDER if r in df["Risk_Level"].dropna().unique()]
+    selected_risks = st.pills(
+        "Niveau de risque",
         options=available_risks,
         default=[r for r in ["Élevé", "Moyen"] if r in available_risks],
+        selection_mode="multi",
     )
 
     prob_threshold = st.slider(
-        "Seuil minimal de probabilité de churn",
-        min_value=0.10,
-        max_value=0.90,
-        value=0.50,
-        step=0.05,
-        format="%.2f",
-    )
+        "Probabilité de churn minimale",
+        min_value=10,
+        max_value=90,
+        value=50,
+        step=5,
+        format="%d %%",
+    ) / 100
 
     st.divider()
-    st.caption("**Modèle XGBoost (jeu de test)**")
-    st.caption("ROC-AUC : **0,8436** · PR-AUC : **0,6630**")
-    st.caption(f"Base totale : **{len(df):,}** abonnés".replace(",", " "))
+    st.caption(
+        f"**Modèle XGBoost** (jeu de test)  \n"
+        f"ROC-AUC **0,844** · PR-AUC **0,663**  \n"
+        f"Base totale : **{fr(len(df))}** abonnés"
+    )
 
 filtered = df[
-    df["Segment_Client"].isin(selected_segments)
-    & df["Contract"].isin(selected_contracts)
-    & df["Risk_Level"].isin(selected_risks)
+    df["Segment_Client"].isin(selected_segments or [])
+    & df["Contrat"].isin(selected_contracts or [])
+    & df["Risk_Level"].isin(selected_risks or [])
     & (df["Churn_Probability"] >= prob_threshold)
 ].copy()
 
-# --- En-tête ---
-st.title("📡 Pilotage du Churn & Rétention Abonnés")
+# ---------------------------------------------------------------------------
+# En-tête et indicateurs
+# ---------------------------------------------------------------------------
 st.markdown(
-    "Identification des abonnés à risque, priorisation du revenu mensuel exposé et recommandations d'actions CRM."
+    '<div class="eyebrow">CRM · Rétention abonnés télécoms</div>'
+    '<div class="page-title">Pilotage du churn</div>'
+    '<div class="page-sub">Qui risque de partir, combien cela représente, et quelle action mener en priorité.</div>',
+    unsafe_allow_html=True,
 )
 
-# --- Cartes KPI ---
 nb_cibles = len(filtered)
-part_base = (nb_cibles / len(df) * 100) if len(df) > 0 else 0.0
-rev_expose = filtered["Expected_Monthly_Revenue_At_Risk"].sum() if nb_cibles > 0 else 0.0
-proba_moy = filtered["Churn_Probability"].mean() * 100 if nb_cibles > 0 else 0.0
-facture_moy = filtered["MonthlyCharges"].mean() if nb_cibles > 0 else 0.0
+part_base = nb_cibles / len(df) * 100 if len(df) else 0.0
+rev_expose = filtered["Expected_Monthly_Revenue_At_Risk"].sum() if nb_cibles else 0.0
+proba_moy = filtered["Churn_Probability"].mean() * 100 if nb_cibles else 0.0
+facture_moy = filtered["MonthlyCharges"].mean() if nb_cibles else 0.0
 
 k1, k2, k3, k4 = st.columns(4)
-with k1:
-    st.markdown(
-        f"""
-        <div class="kpi-card">
-            <div class="kpi-label">Abonnés ciblés</div>
-            <div class="kpi-value">{fmt_num(nb_cibles)}</div>
-            <div class="kpi-sub">{part_base:.1f} % de la base ({fmt_num(len(df))} clients)</div>
-        </div>
-        """,
-        unsafe_allow_html=True,
-    )
-with k2:
-    st.markdown(
-        f"""
-        <div class="kpi-card danger">
-            <div class="kpi-label">Revenu mensuel exposé</div>
-            <div class="kpi-value">{fmt_num(rev_expose, 2)} $</div>
-            <div class="kpi-sub">Somme pondérée par la probabilité de départ</div>
-        </div>
-        """,
-        unsafe_allow_html=True,
-    )
-with k3:
-    st.markdown(
-        f"""
-        <div class="kpi-card warning">
-            <div class="kpi-label">Risque moyen ciblé</div>
-            <div class="kpi-value">{proba_moy:.1f} %</div>
-            <div class="kpi-sub">Seuil actif : {prob_threshold * 100:.0f} % et plus</div>
-        </div>
-        """,
-        unsafe_allow_html=True,
-    )
-with k4:
-    st.markdown(
-        f"""
-        <div class="kpi-card success">
-            <div class="kpi-label">Facture mensuelle moyenne</div>
-            <div class="kpi-value">{fmt_num(facture_moy, 2)} $</div>
-            <div class="kpi-sub">Panier mensuel moyen sur la sélection</div>
-        </div>
-        """,
-        unsafe_allow_html=True,
-    )
+k1.markdown(kpi("Abonnés ciblés", fr(nb_cibles), f"{fr(part_base, 1)} % de la base"), unsafe_allow_html=True)
+k2.markdown(
+    kpi("Revenu mensuel exposé", f"{fr(rev_expose)} $", "Facture × probabilité de départ", accent=True),
+    unsafe_allow_html=True,
+)
+k3.markdown(
+    kpi("Risque moyen", f"{fr(proba_moy, 1)} %", f"Seuil actif : {fr(prob_threshold * 100)} % et plus"),
+    unsafe_allow_html=True,
+)
+k4.markdown(kpi("Facture moyenne", f"{fr(facture_moy, 2)} $", "Par abonné ciblé et par mois"), unsafe_allow_html=True)
 
 st.write("")
 
 if nb_cibles == 0:
-    st.warning("Aucun abonné ne correspond à ces filtres et à ce seuil. Réduis le seuil ou élargis les filtres à gauche.")
+    st.info("Aucun abonné ne correspond à ces filtres. Baisse le seuil ou élargis la sélection dans le panneau de gauche.")
     st.stop()
 
-# --- Onglets ---
-tab1, tab2, tab3 = st.tabs([
-    "📊 Vue direction",
-    "🧩 Segments & contrats",
-    "🎯 Fiches clients & actions",
-])
+tab1, tab2, tab3 = st.tabs(["Vue direction", "Segments & contrats", "Fiches clients & actions"])
 
+# ---------------------------------------------------------------------------
+# Onglet 1 : vue direction
+# ---------------------------------------------------------------------------
 with tab1:
-    c_left, c_right = st.columns([1.15, 1])
+    c_left, c_right = st.columns([1.1, 1], gap="medium")
 
-    with c_left:
-        st.subheader("Revenu mensuel exposé par segment")
+    with c_left, st.container(border=True):
+        card_header("Revenu mensuel exposé par segment", "Où se concentre l'enjeu financier")
         seg_df = (
             filtered.groupby("Segment_Client", as_index=False)
             .agg(
@@ -222,147 +232,208 @@ with tab1:
                 Abonnes=("customerID", "count"),
                 Proba_Moy=("Churn_Pct", "mean"),
             )
-            .sort_values("Revenu_Expose", ascending=True)
+            .sort_values("Revenu_Expose")
         )
+        top_seg = seg_df["Segment_Client"].iloc[-1]
         fig_seg = px.bar(
             seg_df,
             x="Revenu_Expose",
             y="Segment_Client",
             orientation="h",
-            text=seg_df["Revenu_Expose"].apply(lambda x: f"{x:,.0f} $".replace(",", " ")),
-            hover_data={"Abonnes": True, "Proba_Moy": ":.1f"},
-            labels={
-                "Revenu_Expose": "Revenu mensuel exposé ($)",
-                "Segment_Client": "",
-                "Abonnes": "Abonnés ciblés",
-                "Proba_Moy": "Risque moyen (%)",
-            },
-            color_discrete_sequence=["#2563EB"],
+            text=seg_df["Revenu_Expose"].apply(lambda x: f"{fr(x)} $"),
+            custom_data=["Abonnes", "Proba_Moy"],
         )
-        fig_seg.update_traces(textposition="outside", cliponaxis=False)
-        fig_seg.update_layout(
-            template="plotly_white",
-            height=360,
-            margin=dict(l=10, r=55, t=20, b=30),
+        fig_seg.update_traces(
+            marker_color=[PRIMARY if s == top_seg else "#C5D0F5" for s in seg_df["Segment_Client"]],
+            textposition="outside",
+            cliponaxis=False,
+            hovertemplate="<b>%{y}</b><br>Revenu exposé : %{x:,.0f} $"
+            "<br>Abonnés : %{customdata[0]}<br>Risque moyen : %{customdata[1]:.1f} %<extra></extra>",
         )
-        st.plotly_chart(fig_seg, width = "stretch")
+        style_fig(fig_seg)
+        fig_seg.update_layout(margin=dict(r=70))
+        fig_seg.update_xaxes(title_text="", showticklabels=False, showgrid=False)
+        fig_seg.update_yaxes(title_text="", showgrid=False)
+        st.plotly_chart(fig_seg, width="stretch", config={"displayModeBar": False})
 
-    with c_right:
-        st.subheader("Répartition du risque par type de contrat")
+    with c_right, st.container(border=True):
+        card_header("Distribution du risque par contrat", "Nombre d'abonnés par tranche de probabilité")
         fig_hist = px.histogram(
             filtered,
             x="Churn_Pct",
-            nbins=16,
-            color="Contract",
+            color="Contrat",
             barmode="stack",
-            labels={
-                "Churn_Pct": "Probabilité de churn (%)",
-                "Contract": "Contrat",
-                "count": "Abonnés",
-            },
-            color_discrete_map={
-                "Month-to-month": "#DC2626",
-                "One year": "#D97706",
-                "Two year": "#059669",
-            },
+            category_orders={"Contrat": CONTRACT_ORDER},
+            color_discrete_map=CONTRACT_COLORS,
         )
-        fig_hist.update_layout(
-            template="plotly_white",
-            height=360,
-            margin=dict(l=10, r=10, t=20, b=30),
-            legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="right", x=1),
-        )
-        st.plotly_chart(fig_hist, width = "stretch")
+        fig_hist.update_traces(xbins=dict(start=0, end=100, size=5), marker_line_width=1, marker_line_color="white")
+        style_fig(fig_hist)
+        fig_hist.update_layout(bargap=0.05)
+        fig_hist.update_xaxes(title_text="Probabilité de churn (%)", ticksuffix=" %")
+        fig_hist.update_yaxes(title_text="Abonnés")
+        st.plotly_chart(fig_hist, width="stretch", config={"displayModeBar": False})
 
+# ---------------------------------------------------------------------------
+# Onglet 2 : segments & contrats
+# ---------------------------------------------------------------------------
 with tab2:
-    col_a, col_b = st.columns(2)
+    col_a, col_b = st.columns([1.1, 1], gap="medium")
 
-    with col_a:
-        st.subheader("Ancienneté vs facture mensuelle")
+    with col_a, st.container(border=True):
+        card_header("Ancienneté vs facture mensuelle", "Taille des points = revenu exposé")
         fig_scat = px.scatter(
             filtered,
             x="tenure",
             y="MonthlyCharges",
             color="Risk_Level",
             size="Expected_Monthly_Revenue_At_Risk",
-            size_max=18,
-            hover_data=["customerID", "Segment_Client", "Contract", "Churn_Pct"],
-            labels={
-                "tenure": "Ancienneté (mois)",
-                "MonthlyCharges": "Facture mensuelle ($)",
-                "Risk_Level": "Niveau de risque",
-                "Expected_Monthly_Revenue_At_Risk": "Revenu exposé ($)",
-            },
-            color_discrete_map={
-                "Élevé": "#DC2626",
-                "Moyen": "#D97706",
-                "Faible": "#059669",
-            },
+            size_max=10,
+            opacity=0.55,
+            category_orders={"Risk_Level": RISK_ORDER},
+            color_discrete_map=RISK_COLORS,
+            custom_data=["customerID", "Segment_Client", "Contrat", "Churn_Pct"],
         )
-        fig_scat.update_layout(
-            template="plotly_white",
-            height=380,
-            margin=dict(l=10, r=10, t=20, b=30),
+        fig_scat.update_traces(
+            marker_line_width=0,
+            hovertemplate="<b>%{customdata[0]}</b><br>%{customdata[1]} · %{customdata[2]}"
+            "<br>Ancienneté : %{x} mois<br>Facture : %{y:.2f} $<br>Risque : %{customdata[3]:.1f} %<extra></extra>",
         )
-        st.plotly_chart(fig_scat, width = "stretch")
+        style_fig(fig_scat, height=420)
+        fig_scat.update_xaxes(title_text="Ancienneté (mois)")
+        fig_scat.update_yaxes(title_text="Facture mensuelle ($)")
+        st.plotly_chart(fig_scat, width="stretch", config={"displayModeBar": False})
 
-    with col_b:
-        st.subheader("Synthèse par segment")
-        summary_table = (
+    with col_b, st.container(border=True):
+        card_header("Mix des contrats par segment", "Abonnés ciblés par type d'engagement")
+        mix = filtered.groupby(["Segment_Client", "Contrat"], as_index=False).size()
+        seg_order = mix.groupby("Segment_Client")["size"].sum().sort_values(ascending=False).index.tolist()
+        fig_mix = px.bar(
+            mix,
+            x="size",
+            y="Segment_Client",
+            color="Contrat",
+            orientation="h",
+            category_orders={"Contrat": CONTRACT_ORDER, "Segment_Client": seg_order},
+            color_discrete_map=CONTRACT_COLORS,
+        )
+        fig_mix.update_traces(hovertemplate="%{y} · %{fullData.name} : %{x} abonnés<extra></extra>")
+        style_fig(fig_mix, height=420)
+        fig_mix.update_xaxes(title_text="Abonnés ciblés")
+        fig_mix.update_yaxes(title_text="", showgrid=False)
+        st.plotly_chart(fig_mix, width="stretch", config={"displayModeBar": False})
+
+    with st.container(border=True):
+        card_header("Synthèse par segment", "Trié par revenu exposé")
+        summary = (
             filtered.groupby("Segment_Client", as_index=False)
             .agg(
                 Abonnes=("customerID", "count"),
-                Anciennete_Moy=("tenure", "mean"),
-                Facture_Moy=("MonthlyCharges", "mean"),
-                Risque_Moy=("Churn_Pct", "mean"),
-                Revenu_Expose=("Expected_Monthly_Revenue_At_Risk", "sum"),
+                Anciennete=("tenure", "mean"),
+                Facture=("MonthlyCharges", "mean"),
+                Risque=("Churn_Pct", "mean"),
+                Revenu=("Expected_Monthly_Revenue_At_Risk", "sum"),
             )
-            .sort_values("Revenu_Expose", ascending=False)
+            .sort_values("Revenu", ascending=False)
         )
-        summary_table["Anciennete_Moy"] = summary_table["Anciennete_Moy"].round(1)
-        summary_table["Facture_Moy"] = summary_table["Facture_Moy"].round(2)
-        summary_table["Risque_Moy"] = summary_table["Risque_Moy"].round(1)
-        summary_table["Revenu_Expose"] = summary_table["Revenu_Expose"].round(2)
-        st.dataframe(summary_table, width = "stretch", hide_index=True)
+        st.dataframe(
+            summary,
+            width="stretch",
+            hide_index=True,
+            column_config={
+                "Segment_Client": st.column_config.TextColumn("Segment"),
+                "Abonnes": st.column_config.NumberColumn("Abonnés", format="%d"),
+                "Anciennete": st.column_config.NumberColumn("Ancienneté moy.", format="%.1f mois"),
+                "Facture": st.column_config.NumberColumn("Facture moy.", format="%.2f $"),
+                "Risque": st.column_config.ProgressColumn("Risque moy.", format="%.1f %%", min_value=0, max_value=100),
+                "Revenu": st.column_config.NumberColumn("Revenu exposé", format="%.0f $"),
+            },
+        )
 
+# ---------------------------------------------------------------------------
+# Onglet 3 : fiches clients & actions
+# ---------------------------------------------------------------------------
 with tab3:
-    st.subheader("Inspecter un abonné prioritaire")
-    top_ids = filtered.sort_values("Churn_Probability", ascending=False)["customerID"].tolist()
-    chosen_id = st.selectbox("Choisir un identifiant client (`customerID`)", options=top_ids)
+    ranked = filtered.sort_values("Expected_Monthly_Revenue_At_Risk", ascending=False).reset_index(drop=True)
+    labels = {
+        r.customerID: f"{r.customerID} · risque {fr(r.Churn_Pct, 1)} % · {fr(r.Expected_Monthly_Revenue_At_Risk, 2)} $ exposés"
+        for r in ranked.itertuples()
+    }
 
-    client_row = filtered[filtered["customerID"] == chosen_id].iloc[0]
-    d1, d2, d3, d4 = st.columns(4)
-    d1.metric("Probabilité de churn", f"{client_row['Churn_Pct']:.1f} %")
-    d2.metric("Revenu mensuel exposé", f"{client_row['Expected_Monthly_Revenue_At_Risk']:.2f} $")
-    d3.metric("Segment", client_row["Segment_Client"])
-    d4.metric("Contrat / Ancienneté", f"{client_row['Contract']} · {client_row['tenure']} mois")
+    with st.container(border=True):
+        card_header("Fiche abonné", "Abonnés triés par revenu exposé décroissant")
+        chosen_id = st.selectbox(
+            "Abonné",
+            options=ranked["customerID"].tolist(),
+            format_func=labels.get,
+            label_visibility="collapsed",
+        )
+        row = ranked[ranked["customerID"] == chosen_id].iloc[0]
 
-    st.info(
-        f"**Facteurs observés :** {client_row['Key_Churn_Factors']}  \n"
-        f"**Action rétention suggérée :** {client_row['Action_Recommandee']}"
-    )
+        d1, d2, d3, d4 = st.columns(4)
+        d1.metric("Probabilité de churn", f"{fr(row['Churn_Pct'], 1)} %")
+        d2.metric("Revenu mensuel exposé", f"{fr(row['Expected_Monthly_Revenue_At_Risk'], 2)} $")
+        d3.metric("Facture mensuelle", f"{fr(row['MonthlyCharges'], 2)} $")
+        d4.metric("Ancienneté", f"{int(row['tenure'])} mois")
 
-    st.subheader("Liste prioritaire des abonnés")
-    table_cols = [
-        "customerID",
-        "Segment_Client",
-        "Contract",
-        "tenure",
-        "MonthlyCharges",
-        "Churn_Pct",
-        "Risk_Level",
-        "Expected_Monthly_Revenue_At_Risk",
-        "Action_Recommandee",
-        "Key_Churn_Factors",
-    ]
-    available_cols = [c for c in table_cols if c in filtered.columns]
-    sorted_filtered = filtered[available_cols].sort_values("Churn_Pct", ascending=False)
+        badge_color = RISK_COLORS.get(row["Risk_Level"], MUTED)
+        factors = [f.strip() for f in str(row["Key_Churn_Factors"]).split("|") if f.strip()]
+        st.markdown(
+            f'<span class="badge" style="background:{badge_color}">Risque {row["Risk_Level"].lower()}</span>'
+            f'&nbsp; <span style="color:{MUTED};font-size:.9rem">{row["Segment_Client"]} · contrat {row["Contrat"].lower()}'
+            f' · {int(row["Active_Services_Count"])} service(s) actif(s)</span>',
+            unsafe_allow_html=True,
+        )
+        st.write("")
+        f_col, a_col = st.columns([1.2, 1], gap="medium")
+        with f_col:
+            st.markdown("**Facteurs de risque observés**")
+            st.markdown("".join(f'<span class="factor">{f}</span>' for f in factors) or "—", unsafe_allow_html=True)
+        with a_col:
+            st.markdown("**Action rétention suggérée**")
+            st.markdown(f'<div class="action">{row["Action_Recommandee"]}</div>', unsafe_allow_html=True)
 
-    st.dataframe(sorted_filtered, width = "stretch", hide_index=True)
-
-    st.download_button(
-        label="⬇️ Télécharger la liste ciblée (CSV)",
-        data=sorted_filtered.to_csv(index=False).encode("utf-8"),
-        file_name="abonnes_prioritaires_churn.csv",
-        mime="text/csv",
-    )
+    with st.container(border=True):
+        table = ranked[
+            [
+                "customerID",
+                "Segment_Client",
+                "Contrat",
+                "tenure",
+                "MonthlyCharges",
+                "Churn_Pct",
+                "Risk_Level",
+                "Expected_Monthly_Revenue_At_Risk",
+                "Action_Recommandee",
+                "Key_Churn_Factors",
+            ]
+        ]
+        h_col, b_col = st.columns([3, 1], vertical_alignment="center")
+        with h_col:
+            card_header("Liste prioritaire", f"{fr(nb_cibles)} abonnés · prête pour une campagne CRM")
+        with b_col:
+            st.download_button(
+                "Télécharger (CSV)",
+                data=table.to_csv(index=False).encode("utf-8"),
+                file_name="abonnes_prioritaires_churn.csv",
+                mime="text/csv",
+                icon=":material/download:",
+                width="stretch",
+            )
+        st.dataframe(
+            table,
+            width="stretch",
+            hide_index=True,
+            height=420,
+            column_config={
+                "customerID": st.column_config.TextColumn("Client"),
+                "Segment_Client": st.column_config.TextColumn("Segment"),
+                "Contrat": st.column_config.TextColumn("Contrat"),
+                "tenure": st.column_config.NumberColumn("Ancienneté", format="%d mois"),
+                "MonthlyCharges": st.column_config.NumberColumn("Facture", format="%.2f $"),
+                "Churn_Pct": st.column_config.ProgressColumn("Risque", format="%.1f %%", min_value=0, max_value=100),
+                "Risk_Level": st.column_config.TextColumn("Niveau"),
+                "Expected_Monthly_Revenue_At_Risk": st.column_config.NumberColumn("Revenu exposé", format="%.2f $"),
+                "Action_Recommandee": st.column_config.TextColumn("Action suggérée", width="medium"),
+                "Key_Churn_Factors": st.column_config.TextColumn("Facteurs", width="large"),
+            },
+        )
