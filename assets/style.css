@@ -1,0 +1,61 @@
+/* Habillage du tableau de bord : complète le thème de .streamlit/config.toml */
+:root {
+  --primary: #3B5BDB;
+  --ink: #1F2937;
+  --muted: #6B7280;
+  --line: #E6E9F0;
+  --soft: #F4F6FA;
+  --accent: #D9480F;
+}
+
+.block-container { padding-top: 2rem; padding-bottom: 2rem; max-width: 1400px; }
+
+/* En-tête */
+.header { display: flex; justify-content: space-between; align-items: flex-end;
+          gap: 24px; margin-bottom: 1.3rem; flex-wrap: wrap; }
+.eyebrow { font-size: .72rem; font-weight: 700; color: var(--primary);
+           text-transform: uppercase; letter-spacing: .09em; margin-bottom: .25rem; }
+.page-title { font-size: 1.85rem; font-weight: 700; color: var(--ink); margin: 0; line-height: 1.15; }
+.page-sub { color: var(--muted); font-size: .97rem; margin-top: .35rem; }
+.meta { display: flex; gap: 8px; flex-wrap: wrap; }
+.chip { font-size: .78rem; color: var(--muted); background: var(--soft);
+        border: 1px solid var(--line); border-radius: 999px; padding: 3px 10px; white-space: nowrap; }
+.chip b { color: var(--ink); font-weight: 600; }
+
+/* Indicateurs */
+.kpi { background: #FFF; border: 1px solid var(--line); border-radius: 12px; padding: 16px 18px; height: 100%; }
+.kpi-label { font-size: .78rem; color: var(--muted); font-weight: 600; }
+.kpi-value { font-size: 1.7rem; font-weight: 700; color: var(--ink); margin: 6px 0 4px 0;
+             font-variant-numeric: tabular-nums; line-height: 1.1; }
+.kpi-value.accent { color: var(--accent); }
+.kpi-sub { font-size: .8rem; color: var(--muted); }
+.kpi-sub b { color: var(--ink); font-weight: 600; }
+
+/* Synthèse automatique */
+.insight { background: #EDF2FF; border: 1px solid #DBE4FF; border-radius: 10px;
+           padding: 11px 16px; margin: 1rem 0 .4rem 0; color: var(--ink); font-size: .93rem; }
+.insight-tag { font-size: .7rem; font-weight: 700; color: var(--primary); text-transform: uppercase;
+               letter-spacing: .08em; margin-right: 8px; }
+
+/* Cartes et contenus */
+.card-title { font-size: 1rem; font-weight: 700; color: var(--ink); margin-bottom: .1rem; }
+.card-sub { font-size: .82rem; color: var(--muted); margin-bottom: .5rem; }
+.badge { display: inline-block; padding: 2px 10px; border-radius: 999px;
+         font-size: .76rem; font-weight: 700; color: #FFF; }
+.client-meta { color: var(--muted); font-size: .9rem; margin-left: 6px; }
+.factor { display: inline-block; background: var(--soft); border: 1px solid var(--line);
+          border-radius: 8px; padding: 4px 10px; margin: 0 6px 6px 0; font-size: .85rem; color: var(--ink); }
+.action { background: #EDF2FF; border-left: 4px solid var(--primary); border-radius: 8px;
+          padding: 12px 14px; color: var(--ink); font-size: .95rem; font-weight: 600; }
+.section-label { font-size: .85rem; font-weight: 700; color: var(--ink); margin: .2rem 0 .45rem 0; }
+
+/* Barre latérale */
+.sidebar-title { font-weight: 700; font-size: 1rem; color: var(--ink); }
+.model-box { background: #FFF; border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px;
+             font-size: .82rem; color: var(--muted); line-height: 1.55; }
+.model-box b { color: var(--ink); }
+
+/* Onglets et pied de page */
+div[data-testid="stTabs"] button p { font-size: .95rem; font-weight: 600; }
+.footer { color: var(--muted); font-size: .78rem; border-top: 1px solid var(--line);
+          margin-top: 1.6rem; padding-top: .9rem; line-height: 1.6; }

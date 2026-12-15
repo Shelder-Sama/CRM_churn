@@ -30,10 +30,28 @@ Le pipeline complet (`src/pipeline.py`) repose sur le jeu de données *Telco Cus
 
 ##  Fonctionnalités de l'application (`app.py`)
 
-* **Filtres dynamiques & seuil ajustable :** sélection par segment K-Means, type de contrat, niveau de risque et seuil de probabilité de départ.
-* **Vue direction :** indicateurs clés (abonnés ciblés, revenu mensuel exposé, risque moyen, panier moyen) et répartition du risque par segment et contrat.
-* **Segments & contrats :** croisement ancienneté / facture mensuelle et tableau de synthèse par segment.
-* **Fiches clients & actions :** inspection individuelle d'un abonné prioritaire, facteurs de risque observés et export CSV de la liste filtrée pour campagne CRM.
+![Aperçu du tableau de bord](docs/apercu.png)
+
+* **Filtres et seuil réglable :** segment K-Means, type de contrat, niveau de risque et probabilité de départ minimale, avec un bouton de réinitialisation.
+* **Indicateurs clés :** abonnés ciblés, revenu mensuel exposé, risque moyen et facture moyenne, chacun comparé à la base complète, suivis d'une synthèse automatique « À retenir ».
+* **Vue direction :** revenu exposé par segment, distribution du risque par contrat et plan d'action rétention chiffré (abonnés, revenu exposé, part du total).
+* **Segments & contrats :** carte de chaleur ancienneté × facture du revenu exposé, mix des contrats par segment et tableau de synthèse.
+* **Fiches clients & actions :** fiche individuelle (risque, facteurs observés, action suggérée) et liste prioritaire exportable en CSV (séparateur `;`, décimales à la française, compatible Excel).
+
+> **À propos des probabilités :** le modèle est entraîné avec rééquilibrage des classes (`scale_pos_weight`). Ses probabilités ne sont pas calibrées et surestiment le taux de départ réel ; elles servent à classer les abonnés par priorité.
+
+---
+
+##  Structure du dépôt
+
+```
+app.py                   tableau de bord Streamlit
+src/pipeline.py          préparation, segmentation K-Means, modèle XGBoost, scoring
+data/                    données sources et scores (scored_customers.csv)
+assets/style.css         habillage de l'interface
+.streamlit/config.toml   thème Streamlit
+docs/apercu.png          capture d'écran
+```
 
 ---
 
@@ -41,12 +59,13 @@ Le pipeline complet (`src/pipeline.py`) repose sur le jeu de données *Telco Cus
 
 ```bash
 # Cloner le dépôt
-git clone [https://github.com/Shelder-Sama/CRM_churn.git](https://github.com/Shelder-Sama/CRM_churn.git)
+git clone https://github.com/Shelder-Sama/CRM_churn.git
 cd CRM_churn
 
 # Créer et activer l'environnement virtuel
 python -m venv .venv
-.venv\Scripts\activate  # Windows
+.venv\Scripts\activate        # Windows
+# source .venv/bin/activate   # macOS / Linux
 
 # Installer les dépendances
 pip install -r requirements.txt
@@ -54,3 +73,4 @@ pip install -r requirements.txt
 # Générer les scores et lancer l'application
 python src/pipeline.py
 streamlit run app.py
+```
