@@ -1,61 +1,81 @@
-/* Habillage du tableau de bord : complète le thème de .streamlit/config.toml */
+/* Habillage inspiré de Campus Pro Ayiti : complète .streamlit/config.toml */
 :root {
-  --primary: #3B5BDB;
-  --ink: #1F2937;
-  --muted: #6B7280;
-  --line: #E6E9F0;
-  --soft: #F4F6FA;
-  --accent: #D9480F;
+  --bg: #0D1B26;
+  --panel: #132532;
+  --line: #22374A;
+  --ink: #E8ECEF;
+  --muted: #8FA0AE;
+  --teal: #2EC4B6;
+  --coral: #EE7A55;
+  --serif: "EB Garamond", Garamond, Georgia, serif;
 }
 
-.block-container { padding-top: 2rem; padding-bottom: 2rem; max-width: 1400px; }
+.block-container { padding-top: 2.2rem; padding-bottom: 2rem; max-width: 1400px; }
 
-/* En-tête */
+/* En-tête façon page d'accueil Campus Pro */
 .header { display: flex; justify-content: space-between; align-items: flex-end;
-          gap: 24px; margin-bottom: 1.3rem; flex-wrap: wrap; }
-.eyebrow { font-size: .72rem; font-weight: 700; color: var(--primary);
-           text-transform: uppercase; letter-spacing: .09em; margin-bottom: .25rem; }
-.page-title { font-size: 1.85rem; font-weight: 700; color: var(--ink); margin: 0; line-height: 1.15; }
-.page-sub { color: var(--muted); font-size: .97rem; margin-top: .35rem; }
+          gap: 24px; margin-bottom: 1.6rem; flex-wrap: wrap; }
+.eyebrow { font-size: .82rem; color: var(--muted); text-transform: uppercase;
+           letter-spacing: .18em; margin-bottom: .5rem; }
+.page-title { font-family: var(--serif); font-size: 2.6rem; font-weight: 500; color: var(--ink);
+              margin: 0; line-height: 1.1; letter-spacing: -.01em; }
+.page-title em { color: var(--coral); font-style: italic; }
+.page-sub { color: var(--muted); font-size: 1.08rem; margin-top: .6rem; max-width: 46rem; }
 .meta { display: flex; gap: 8px; flex-wrap: wrap; }
-.chip { font-size: .78rem; color: var(--muted); background: var(--soft);
-        border: 1px solid var(--line); border-radius: 999px; padding: 3px 10px; white-space: nowrap; }
+.chip { font-size: .88rem; color: var(--muted); border: 1px solid var(--line);
+        border-radius: 999px; padding: 3px 12px; white-space: nowrap; }
 .chip b { color: var(--ink); font-weight: 600; }
 
 /* Indicateurs */
-.kpi { background: #FFF; border: 1px solid var(--line); border-radius: 12px; padding: 16px 18px; height: 100%; }
-.kpi-label { font-size: .78rem; color: var(--muted); font-weight: 600; }
-.kpi-value { font-size: 1.7rem; font-weight: 700; color: var(--ink); margin: 6px 0 4px 0;
-             font-variant-numeric: tabular-nums; line-height: 1.1; }
-.kpi-value.accent { color: var(--accent); }
-.kpi-sub { font-size: .8rem; color: var(--muted); }
+.kpi { background: var(--panel); border: 1px solid var(--line); border-radius: 12px;
+       padding: 16px 20px; height: 100%; }
+.kpi-label { font-size: .76rem; color: var(--muted); text-transform: uppercase; letter-spacing: .12em;
+             white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.kpi-value { font-family: var(--serif); font-size: 2.1rem; font-weight: 500; color: var(--ink);
+             margin: 4px 0 2px 0; line-height: 1.15; font-variant-numeric: lining-nums tabular-nums; }
+.kpi-value.accent { color: var(--coral); }
+.kpi-sub { font-size: .92rem; color: var(--muted); }
 .kpi-sub b { color: var(--ink); font-weight: 600; }
 
 /* Synthèse automatique */
-.insight { background: #EDF2FF; border: 1px solid #DBE4FF; border-radius: 10px;
-           padding: 11px 16px; margin: 1rem 0 .4rem 0; color: var(--ink); font-size: .93rem; }
-.insight-tag { font-size: .7rem; font-weight: 700; color: var(--primary); text-transform: uppercase;
-               letter-spacing: .08em; margin-right: 8px; }
+.insight { background: rgba(46, 196, 182, .07); border: 1px solid rgba(46, 196, 182, .28);
+           border-radius: 12px; padding: 12px 18px; margin: 1.1rem 0 .5rem 0;
+           color: var(--ink); font-size: 1.02rem; }
+.insight b { color: #FFF; }
+.insight-tag { font-size: .74rem; color: var(--teal); text-transform: uppercase;
+               letter-spacing: .16em; margin-right: 10px; }
+.insight-tag::before { content: "●"; margin-right: 6px; }
 
 /* Cartes et contenus */
-.card-title { font-size: 1rem; font-weight: 700; color: var(--ink); margin-bottom: .1rem; }
-.card-sub { font-size: .82rem; color: var(--muted); margin-bottom: .5rem; }
-.badge { display: inline-block; padding: 2px 10px; border-radius: 999px;
-         font-size: .76rem; font-weight: 700; color: #FFF; }
-.client-meta { color: var(--muted); font-size: .9rem; margin-left: 6px; }
-.factor { display: inline-block; background: var(--soft); border: 1px solid var(--line);
-          border-radius: 8px; padding: 4px 10px; margin: 0 6px 6px 0; font-size: .85rem; color: var(--ink); }
-.action { background: #EDF2FF; border-left: 4px solid var(--primary); border-radius: 8px;
-          padding: 12px 14px; color: var(--ink); font-size: .95rem; font-weight: 600; }
-.section-label { font-size: .85rem; font-weight: 700; color: var(--ink); margin: .2rem 0 .45rem 0; }
+.card-title { font-family: var(--serif); font-size: 1.3rem; font-weight: 500; color: var(--ink); }
+.card-sub { font-size: .92rem; color: var(--muted); margin-bottom: .5rem; }
+.badge { display: inline-block; padding: 1px 12px; border-radius: 999px;
+         font-size: .85rem; font-weight: 600; color: #0D1B26; }
+.client-meta { color: var(--muted); font-size: .98rem; margin-left: 8px; }
+.factor { display: inline-block; border: 1px solid var(--line); border-radius: 999px;
+          padding: 3px 12px; margin: 0 6px 6px 0; font-size: .95rem; color: var(--ink); }
+.factor::before { content: "●"; color: var(--coral); font-size: .7em; margin-right: 7px; vertical-align: middle; }
+.action { background: rgba(46, 196, 182, .08); border-left: 3px solid var(--teal); border-radius: 8px;
+          padding: 12px 16px; color: var(--ink); font-size: 1.05rem; }
+.section-label { font-size: .76rem; color: var(--muted); text-transform: uppercase;
+                 letter-spacing: .14em; margin: .3rem 0 .55rem 0; }
 
-/* Barre latérale */
-.sidebar-title { font-weight: 700; font-size: 1rem; color: var(--ink); }
-.model-box { background: #FFF; border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px;
-             font-size: .82rem; color: var(--muted); line-height: 1.55; }
-.model-box b { color: var(--ink); }
+/* Barre latérale façon menu Campus Pro */
+.brand { display: flex; align-items: center; gap: 12px; margin: .2rem 0 1.4rem 0; }
+.brand-mark { width: 40px; height: 40px; border-radius: 10px; display: inline-flex; align-items: center;
+              justify-content: center; font-family: var(--serif); font-size: 1.05rem; color: var(--ink);
+              background: linear-gradient(135deg, #12403F, #3A2A2C); border: 1px solid #2B4A55; }
+.brand-name { font-family: var(--serif); font-size: 1.3rem; color: var(--ink); white-space: nowrap; }
+.nav-label { font-size: .76rem; color: var(--muted); text-transform: uppercase;
+             letter-spacing: .16em; margin: 1rem 0 .5rem 0; }
+.model-box { border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px;
+             font-size: .95rem; color: var(--muted); line-height: 1.6; }
+.model-box b { color: var(--ink); font-weight: 600; }
 
-/* Onglets et pied de page */
-div[data-testid="stTabs"] button p { font-size: .95rem; font-weight: 600; }
-.footer { color: var(--muted); font-size: .78rem; border-top: 1px solid var(--line);
-          margin-top: 1.6rem; padding-top: .9rem; line-height: 1.6; }
+/* Onglets */
+div[data-testid="stTabs"] button p { font-size: 1.08rem; }
+
+/* Pied de page */
+.footer { color: var(--muted); font-size: .88rem; border-top: 1px solid var(--line);
+          margin-top: 1.8rem; padding-top: 1rem; line-height: 1.6; }
+.footer code { color: var(--teal); background: transparent; }

@@ -25,19 +25,23 @@ st.set_page_config(
 # ---------------------------------------------------------------------------
 # Charte graphique
 # ---------------------------------------------------------------------------
-PRIMARY = "#3B5BDB"
-PRIMARY_LIGHT = "#C5D0F5"
-INK = "#1F2937"
-MUTED = "#6B7280"
-GRID = "#EEF1F6"
-FONT = '"Source Sans", "Source Sans Pro", sans-serif'
+# Inspirée de Campus Pro Ayiti : fond bleu nuit, sarcelle et corail, police Garamond.
+TEAL = "#2EC4B6"
+TEAL_DIM = "#24505A"
+CORAL = "#EE7A55"
+INK = "#E8ECEF"
+MUTED = "#8FA0AE"
+GRID = "#1D3242"
+LINE = "#2A4152"
+PANEL = "#132532"
+FONT = '"EB Garamond", Garamond, Georgia, serif'
 
 RISK_ORDER = ["Élevé", "Moyen", "Faible"]
-RISK_COLORS = {"Élevé": "#E8590C", "Moyen": "#F59F00", "Faible": "#A5B4C8"}
+RISK_COLORS = {"Élevé": CORAL, "Moyen": "#E9B44C", "Faible": "#5B7083"}
 
 CONTRACT_LABELS = {"Month-to-month": "Mensuel", "One year": "1 an", "Two year": "2 ans"}
 CONTRACT_ORDER = ["Mensuel", "1 an", "2 ans"]
-CONTRACT_COLORS = {"Mensuel": "#3B5BDB", "1 an": "#748FFC", "2 ans": "#BAC8FF"}
+CONTRACT_COLORS = {"Mensuel": TEAL, "1 an": "#1B7F78", "2 ans": "#4E6B7A"}
 
 TENURE_BINS = [-1, 6, 12, 24, 48, 1000]
 TENURE_LABELS = ["0–6 mois", "7–12 mois", "13–24 mois", "25–48 mois", "49 mois et +"]
@@ -81,18 +85,18 @@ def fr(val: float, decimals: int = 0) -> str:
 
 def style_fig(fig: go.Figure, height: int = 340) -> go.Figure:
     fig.update_layout(
-        template="plotly_white",
+        template="plotly_dark",
         height=height,
         margin=dict(l=4, r=12, t=8, b=8),
-        font=dict(family=FONT, size=13, color=INK),
+        font=dict(family=FONT, size=14, color=INK),
         paper_bgcolor="rgba(0,0,0,0)",
         plot_bgcolor="rgba(0,0,0,0)",
         separators=", ",
-        hoverlabel=dict(bgcolor="white", bordercolor="#D5DAE3", font=dict(family=FONT, size=13, color=INK)),
+        hoverlabel=dict(bgcolor=PANEL, bordercolor=LINE, font=dict(family=FONT, size=14, color=INK)),
         legend=dict(orientation="h", yanchor="bottom", y=1.0, xanchor="left", x=0, title_text=""),
     )
-    fig.update_xaxes(gridcolor=GRID, zeroline=False, linecolor="#D5DAE3", title_font=dict(size=12, color=MUTED))
-    fig.update_yaxes(gridcolor=GRID, zeroline=False, title_font=dict(size=12, color=MUTED))
+    fig.update_xaxes(gridcolor=GRID, zeroline=False, linecolor=LINE, tickfont=dict(color=MUTED), title_font=dict(size=13, color=MUTED))
+    fig.update_yaxes(gridcolor=GRID, zeroline=False, tickfont=dict(color=MUTED), title_font=dict(size=13, color=MUTED))
     return fig
 
 
@@ -150,8 +154,12 @@ def reset_filters() -> None:
 
 
 with st.sidebar:
-    st.markdown('<div class="sidebar-title">Paramètres de pilotage</div>', unsafe_allow_html=True)
-    st.caption("Filtre le portefeuille et règle le seuil de déclenchement d'une action de rétention.")
+    st.markdown(
+        '<div class="brand"><span class="brand-mark">CR</span>'
+        '<span class="brand-name">Churn &amp; Rétention</span></div>'
+        '<div class="nav-label">Filtres</div>',
+        unsafe_allow_html=True,
+    )
 
     selected_segments = st.pills("Segments clients", SEGMENTS, selection_mode="multi", key="f_segments")
     selected_contracts = st.pills("Type de contrat", CONTRACTS, selection_mode="multi", key="f_contracts")
@@ -166,9 +174,9 @@ with st.sidebar:
         help="Seuls les abonnés dont la probabilité de départ atteint ce seuil sont ciblés.",
     ) / 100
 
-    st.button("Réinitialiser les filtres", on_click=reset_filters, icon=":material/restart_alt:", width="stretch")
+    st.button("Réinitialiser", on_click=reset_filters, icon=":material/restart_alt:", width="stretch")
 
-    st.write("")
+    st.markdown('<div class="nav-label">Modèle</div>', unsafe_allow_html=True)
     st.markdown(
         f"""
         <div class="model-box">
@@ -194,8 +202,8 @@ st.markdown(
     f"""
     <div class="header">
         <div>
-            <div class="eyebrow">CRM · Rétention abonnés télécoms</div>
-            <div class="page-title">Pilotage du churn</div>
+            <div class="eyebrow">Télécoms · CRM × Rétention × Abonnés</div>
+            <div class="page-title">Des abonnés à risque.<br><em>Des actions</em> pour les retenir.</div>
             <div class="page-sub">Qui risque de partir, ce que cela représente, et quelle action mener en priorité.</div>
         </div>
         <div class="meta">
@@ -219,9 +227,9 @@ k1.markdown(
 )
 k2.markdown(
     kpi(
-        "Revenu mensuel exposé",
+        "Revenu exposé",
         f"{fr(exposed)} $",
-        f"<b>{fr(exposed / base_exposed * 100 if base_exposed else 0, 0)} %</b> du revenu exposé total",
+        f"<b>{fr(exposed / base_exposed * 100 if base_exposed else 0, 0)} %</b> du total exposé",
         accent=True,
     ),
     unsafe_allow_html=True,
@@ -300,9 +308,9 @@ with tab1:
             custom_data=["Abonnes", "Risque"],
         )
         fig.update_traces(
-            marker_color=[PRIMARY if s == top_seg["Segment_Client"] else PRIMARY_LIGHT for s in seg_df["Segment_Client"]],
+            marker_color=[TEAL if s == top_seg["Segment_Client"] else TEAL_DIM for s in seg_df["Segment_Client"]],
             textposition="outside",
-            textfont=dict(size=12, color=INK),
+            textfont=dict(size=13, color=INK),
             cliponaxis=False,
             hovertemplate="<b>%{y}</b><br>Revenu exposé : %{x:,.0f} $"
             "<br>Abonnés : %{customdata[0]:,}<br>Risque moyen : %{customdata[1]:.1%}<extra></extra>",
@@ -315,22 +323,26 @@ with tab1:
 
     with c_right, st.container(border=True):
         card_header("Distribution du risque par contrat", "Nombre d'abonnés par tranche de 5 points de probabilité")
-        fig = px.histogram(
-            filtered,
-            x="Churn_Pct",
+        # Tranches calculées ici (et non par Plotly) pour un rendu identique d'une version à l'autre
+        bins = filtered.assign(Tranche=(filtered["Churn_Pct"].clip(upper=99.9) // 5) * 5)
+        hist = bins.groupby(["Tranche", "Contrat"], as_index=False).size()
+        hist["Libelle"] = hist["Tranche"].map(lambda t: f"{t:.0f}–{t + 5:.0f} %")
+        fig = px.bar(
+            hist,
+            x=hist["Tranche"] + 2.5,
+            y="size",
             color="Contrat",
-            barmode="stack",
             category_orders={"Contrat": CONTRACT_ORDER},
             color_discrete_map=CONTRACT_COLORS,
+            custom_data=["Libelle"],
         )
         fig.update_traces(
-            xbins=dict(start=0, end=100, size=5),
-            marker_line_width=1,
-            marker_line_color="white",
-            hovertemplate="%{fullData.name} · %{x} % : %{y} abonnés<extra></extra>",
+            width=4.7,
+            marker_line_width=0,
+            hovertemplate="%{fullData.name} · %{customdata[0]} : %{y} abonnés<extra></extra>",
         )
         style_fig(fig)
-        fig.update_layout(bargap=0.04)
+        fig.update_layout(barmode="stack")
         fig.update_xaxes(title_text="Probabilité de churn", ticksuffix=" %")
         fig.update_yaxes(title_text="Abonnés")
         show(fig)
@@ -338,7 +350,7 @@ with tab1:
     with st.container(border=True):
         card_header("Plan d'action rétention", "Actions suggérées, classées par revenu mensuel exposé")
         st.dataframe(
-            actions[["Action_Recommandee", "Abonnes", "Revenu", "Part", "Risque", "Facture"]].round({"Part": 2, "Risque": 2}),
+            actions[["Action_Recommandee", "Abonnes", "Revenu", "Part", "Risque"]].round({"Part": 2, "Risque": 2}),
             width="stretch",
             hide_index=True,
             column_config={
@@ -347,7 +359,6 @@ with tab1:
                 "Revenu": st.column_config.NumberColumn("Revenu exposé", format="dollar"),
                 "Part": st.column_config.ProgressColumn("Part du revenu exposé", format="percent", min_value=0, max_value=1),
                 "Risque": st.column_config.NumberColumn("Risque moyen", format="percent"),
-                "Facture": st.column_config.NumberColumn("Facture moyenne", format="dollar"),
             },
         )
 
@@ -383,7 +394,7 @@ with tab2:
                 text=text,
                 texttemplate="%{text}",
                 customdata=cnt.values,
-                colorscale=[[0, "#F8F9FC"], [0.25, "#FFE8CC"], [0.6, "#FD9A4E"], [1, "#D9480F"]],
+                colorscale=[[0, PANEL], [0.3, "#5A3B3A"], [0.65, "#B65E46"], [1, CORAL]],
                 zmin=0,
                 zmax=zmax,
                 xgap=3,
@@ -394,17 +405,7 @@ with tab2:
             )
         )
         style_fig(fig, height=400)
-        # Texte blanc sur les cases foncées, sombre ailleurs
-        fig.update_traces(textfont=dict(size=12, color=INK))
-        for row_i, row_vals in enumerate(z.values):
-            for col_i, val in enumerate(row_vals):
-                if val > 0.55 * zmax:
-                    fig.add_annotation(
-                        x=TENURE_LABELS[col_i], y=z.index[row_i], showarrow=False,
-                        text=text[row_i][col_i], font=dict(color="white", size=12, family=FONT),
-                    )
-                    text[row_i][col_i] = ""
-        fig.data[0].text = text
+        fig.update_traces(textfont=dict(size=13, color=INK))
         fig.update_xaxes(title_text="Ancienneté", showgrid=False, side="bottom")
         fig.update_yaxes(title_text="Facture mensuelle", showgrid=False)
         show(fig)
@@ -476,12 +477,12 @@ with tab3:
         row = ranked[ranked["customerID"] == chosen_id].iloc[0]
 
         d1, d2, d3, d4 = st.columns(4)
-        d1.markdown(kpi("Probabilité de churn", f"{fr(row['Churn_Pct'], 1)} %", f"Base : {fr(base_risk, 1)} %"), unsafe_allow_html=True)
+        d1.markdown(kpi("Risque de churn", f"{fr(row['Churn_Pct'], 1)} %", f"Base : {fr(base_risk, 1)} %"), unsafe_allow_html=True)
         d2.markdown(
-            kpi("Revenu mensuel exposé", f"{fr(row['Expected_Monthly_Revenue_At_Risk'], 2)} $", "Facture × probabilité", accent=True),
+            kpi("Revenu exposé", f"{fr(row['Expected_Monthly_Revenue_At_Risk'], 2)} $", "Par mois · facture × risque", accent=True),
             unsafe_allow_html=True,
         )
-        d3.markdown(kpi("Facture mensuelle", f"{fr(row['MonthlyCharges'], 2)} $", f"Base : {fr(base_bill, 2)} $"), unsafe_allow_html=True)
+        d3.markdown(kpi("Facture", f"{fr(row['MonthlyCharges'], 2)} $", f"Base : {fr(base_bill, 2)} $"), unsafe_allow_html=True)
         d4.markdown(
             kpi("Ancienneté", f"{int(row['tenure'])} mois", f"{int(row['Active_Services_Count'])} service(s) actif(s)"),
             unsafe_allow_html=True,
@@ -538,6 +539,7 @@ with tab3:
             )
             st.download_button(
                 "Exporter la liste (CSV)",
+                type="primary",
                 data=export.to_csv(index=False, sep=";", decimal=",").encode("utf-8-sig"),
                 file_name="abonnes_prioritaires_churn.csv",
                 mime="text/csv",

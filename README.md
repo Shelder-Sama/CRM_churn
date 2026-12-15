@@ -32,6 +32,7 @@ Le pipeline complet (`src/pipeline.py`) repose sur le jeu de données *Telco Cus
 
 ![Aperçu du tableau de bord](docs/apercu.png)
 
+* **Design :** thème sombre bleu nuit, accents sarcelle et corail, police EB Garamond (inspiré de Campus Pro Ayiti).
 * **Filtres et seuil réglable :** segment K-Means, type de contrat, niveau de risque et probabilité de départ minimale, avec un bouton de réinitialisation.
 * **Indicateurs clés :** abonnés ciblés, revenu mensuel exposé, risque moyen et facture moyenne, chacun comparé à la base complète, suivis d'une synthèse automatique « À retenir ».
 * **Vue direction :** revenu exposé par segment, distribution du risque par contrat et plan d'action rétention chiffré (abonnés, revenu exposé, part du total).
