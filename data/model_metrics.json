@@ -1,0 +1,76 @@
+{
+  "trained_at": "2026-12-19T05:26:23Z",
+  "model": "XGBClassifier",
+  "versions": {
+    "xgboost": "3.4.1",
+    "scikit-learn": "1.10.0"
+  },
+  "metrics": {
+    "roc_auc": 0.8441,
+    "pr_auc": 0.6541,
+    "log_loss": 0.4789,
+    "brier_score": 0.1601,
+    "roc_auc_train": 0.9055,
+    "recall_top20pct": 0.5214
+  },
+  "params": {
+    "xgb_n_estimators": 200,
+    "xgb_max_depth": 4,
+    "xgb_learning_rate": 0.05,
+    "xgb_subsample": 0.8,
+    "xgb_colsample_bytree": 0.8,
+    "xgb_eval_metric": "logloss",
+    "xgb_random_state": 42,
+    "xgb_scale_pos_weight": 2.7686,
+    "test_size": 0.2,
+    "split_random_state": 42,
+    "kmeans_n_clusters": 4,
+    "n_features_num": 8,
+    "n_features_cat": 15,
+    "n_train": 5634,
+    "n_test": 1409,
+    "churn_rate_train": 0.2654
+  },
+  "top_features": [
+    {
+      "feature": "Is_Month_To_Month",
+      "importance": 0.2876
+    },
+    {
+      "feature": "Contract_Month-to-month",
+      "importance": 0.2596
+    },
+    {
+      "feature": "InternetService_Fiber optic",
+      "importance": 0.0577
+    },
+    {
+      "feature": "OnlineSecurity_No",
+      "importance": 0.0541
+    },
+    {
+      "feature": "InternetService_DSL",
+      "importance": 0.0295
+    },
+    {
+      "feature": "Contract_Two year",
+      "importance": 0.0263
+    },
+    {
+      "feature": "StreamingMovies_Yes",
+      "importance": 0.0248
+    },
+    {
+      "feature": "TechSupport_No",
+      "importance": 0.0234
+    },
+    {
+      "feature": "Contract_One year",
+      "importance": 0.0169
+    },
+    {
+      "feature": "PaymentMethod_Electronic check",
+      "importance": 0.0137
+    }
+  ]
+}

@@ -4,6 +4,9 @@ Lit les scores produits par `src/pipeline.py` (data/scored_customers.csv).
 L'habillage est défini dans `.streamlit/config.toml` et `assets/style.css`.
 """
 
+from __future__ import annotations
+
+import json
 from pathlib import Path
 
 import pandas as pd
@@ -13,6 +16,7 @@ import streamlit as st
 
 ROOT = Path(__file__).resolve().parent
 DATA_PATH = ROOT / "data" / "scored_customers.csv"
+MODEL_CARD_PATH = ROOT / "data" / "model_metrics.json"
 CSS_PATH = ROOT / "assets" / "style.css"
 
 st.set_page_config(
@@ -78,6 +82,37 @@ def load_data(path: Path) -> pd.DataFrame:
     return df
 
 
+FEATURE_LABELS = {
+    "Is_Month_To_Month": "Contrat mensuel (indicateur)",
+    "Active_Services_Count": "Nombre de services actifs",
+    "Price_Trend_Ratio": "Évolution de la facture",
+    "Avg_Monthly_Computed": "Facture moyenne historique",
+    "MonthlyCharges": "Facture mensuelle",
+    "TotalCharges": "Montant total facturé",
+    "tenure": "Ancienneté",
+    "SeniorCitizen": "Senior",
+}
+
+
+def feature_label(name: str) -> str:
+    """Nom lisible d'une variable du modèle (les variables encodées gardent « colonne = modalité »)."""
+    if name in FEATURE_LABELS:
+        return FEATURE_LABELS[name]
+    col, sep, level = name.partition("_")
+    return f"{col} = {level}" if sep else name
+
+
+@st.cache_data
+def load_model_card(path: Path) -> dict | None:
+    """Résumé du modèle écrit par src/pipeline.py (absent : l'onglet l'indique)."""
+    if not path.exists():
+        return None
+    try:
+        return json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+
+
 def fr(val: float, decimals: int = 0) -> str:
     """Nombre au format français : espace fine pour les milliers, virgule décimale."""
     return f"{val:,.{decimals}f}".replace(",", " ").replace(".", ",")
@@ -136,6 +171,7 @@ if not DATA_PATH.exists():
     st.stop()
 
 df = load_data(DATA_PATH)
+model_card = load_model_card(MODEL_CARD_PATH)
 
 # Repères sur la base complète
 base_n = len(df)
@@ -196,11 +232,17 @@ with st.sidebar:
     st.button("Réinitialiser", on_click=reset_filters, icon=":material/restart_alt:", width="stretch")
 
     st.markdown('<div class="nav-label">Modèle</div>', unsafe_allow_html=True)
+    card_metrics = (model_card or {}).get("metrics", {})
+    model_scores = (
+        f"ROC-AUC <b>{fr(card_metrics['roc_auc'], 3)}</b> · PR-AUC <b>{fr(card_metrics['pr_auc'], 3)}</b><br>"
+        if {"roc_auc", "pr_auc"} <= card_metrics.keys()
+        else ""
+    )
     st.markdown(
         f"""
         <div class="model-box">
             <b>Modèle XGBoost</b> · jeu de test<br>
-            ROC-AUC <b>0,844</b> · PR-AUC <b>0,663</b><br>
+            {model_scores}
             Base : <b>{fr(base_n)}</b> abonnés · churn observé <b>{fr((df["Churn"] == "Yes").mean() * 100, 1)} %</b>
         </div>
         """,
@@ -326,7 +368,9 @@ st.markdown(
     unsafe_allow_html=True,
 )
 
-tab1, tab2, tab3 = st.tabs(["Vue direction", "Segments & contrats", "Fiches clients & actions"])
+tab1, tab2, tab3, tab4 = st.tabs(
+    ["Vue direction", "Segments & contrats", "Fiches clients & actions", "Modèle & MLOps"]
+)
 
 # ---------------------------------------------------------------------------
 # Onglet 1 : vue direction
@@ -600,6 +644,89 @@ with tab3:
                 "Action_Recommandee": st.column_config.TextColumn("Action suggérée", width="medium"),
                 "Key_Churn_Factors": st.column_config.TextColumn("Facteurs", width="large"),
             },
+        )
+
+# ---------------------------------------------------------------------------
+# Onglet 4 : performances du modèle et chaîne MLOps
+# ---------------------------------------------------------------------------
+with tab4:
+    card = model_card
+    if card is None:
+        st.info("Résumé du modèle indisponible : lance `python src/pipeline.py` pour le générer.")
+    else:
+        m = card.get("metrics", {})
+        p = card.get("params", {})
+
+        def metric_txt(key: str, decimals: int = 3) -> str:
+            return fr(m[key], decimals) if key in m else "–"
+
+        c1, c2, c3, c4 = st.columns(4)
+        c1.markdown(
+            kpi("ROC-AUC", metric_txt("roc_auc"), "Capacité à classer un partant devant un fidèle", accent=True),
+            unsafe_allow_html=True,
+        )
+        c2.markdown(
+            kpi("PR-AUC", metric_txt("pr_auc"), f"Taux de départ de référence : <b>{fr(p.get('churn_rate_train', 0) * 100, 1)} %</b>"),
+            unsafe_allow_html=True,
+        )
+        c3.markdown(
+            kpi(
+                "Départs captés",
+                f"{fr(m.get('recall_top20pct', 0) * 100)} %",
+                "en ciblant les <b>20 %</b> d'abonnés les plus risqués",
+            ),
+            unsafe_allow_html=True,
+        )
+        c4.markdown(
+            kpi("Score de Brier", metric_txt("brier_score"), f"ROC-AUC entraînement : <b>{metric_txt('roc_auc_train')}</b>"),
+            unsafe_allow_html=True,
+        )
+        st.caption(
+            f"Mesures sur le jeu de test ({fr(p.get('n_test', 0))} abonnés, {fr(p.get('test_size', 0) * 100)} % de la base), "
+            f"modèle entraîné le {card.get('trained_at', '?')[:10]}."
+        )
+
+        left, right = st.columns([3, 2], gap="large")
+        with left:
+            card_header("Variables les plus influentes", "Importance des variables dans le modèle XGBoost (top 10)")
+            imp = pd.DataFrame(card.get("top_features", []))
+            if not imp.empty:
+                imp["feature"] = imp["feature"].map(feature_label)
+                imp = imp.sort_values("importance")
+                fig = px.bar(imp, x="importance", y="feature", orientation="h", color_discrete_sequence=[TEAL])
+                fig.update_traces(hovertemplate="%{y} : %{x:.3f}<extra></extra>")
+                fig.update_layout(xaxis_title="Importance", yaxis_title="")
+                show(style_fig(fig, height=380))
+        with right:
+            card_header("Hyperparamètres", "XGBoost, avec rééquilibrage des classes")
+            params_view = pd.DataFrame(
+                [
+                    ("Nombre d'arbres", p.get("xgb_n_estimators")),
+                    ("Profondeur maximale", p.get("xgb_max_depth")),
+                    ("Taux d'apprentissage", p.get("xgb_learning_rate")),
+                    ("Sous-échantillonnage", p.get("xgb_subsample")),
+                    ("Variables par arbre", p.get("xgb_colsample_bytree")),
+                    ("Poids de la classe « départ »", p.get("xgb_scale_pos_weight")),
+                    ("Segments K-Means", p.get("kmeans_n_clusters")),
+                ],
+                columns=["Paramètre", "Valeur"],
+            )
+            params_view["Valeur"] = params_view["Valeur"].map(
+                lambda v: "–" if v is None else fr(v) if float(v).is_integer() else fr(v, 2 if v >= 1 else 3).rstrip("0")
+            )
+            st.dataframe(params_view, hide_index=True, width="stretch")
+
+        card_header("Chaîne MLOps", "Du code à la démo en ligne")
+        st.markdown(
+            """
+            - **Suivi des expériences (MLflow)** : chaque entraînement enregistre paramètres, métriques,
+              jeu de données et modèle versionné (`python src/pipeline.py --mlflow`).
+            - **Intégration continue (GitHub Actions)** : à chaque push, tests automatiques du pipeline et
+              de l'application, entraînement tracé avec MLflow et construction de l'image Docker.
+            - **Déploiement continu** : sur la branche principale, l'image Docker est publiée sur GitHub
+              Container Registry et Streamlit Community Cloud redéploie la démo.
+            - **Conteneurisation (Docker)** : `docker run -p 8501:8501 ghcr.io/shelder-sama/crm_churn`.
+            """
         )
 
 # ---------------------------------------------------------------------------

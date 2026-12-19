@@ -1,5 +1,11 @@
 #  Pilotage du Churn & Rétention Abonnés Télécoms
 
+[![CI/CD](https://github.com/Shelder-Sama/CRM_churn/actions/workflows/ci.yml/badge.svg)](https://github.com/Shelder-Sama/CRM_churn/actions/workflows/ci.yml)
+![Python](https://img.shields.io/badge/Python-3.12-3776AB?logo=python&logoColor=white)
+![XGBoost](https://img.shields.io/badge/Mod%C3%A8le-XGBoost-189FDD)
+![MLflow](https://img.shields.io/badge/Suivi-MLflow-0194E2?logo=mlflow&logoColor=white)
+![Docker](https://img.shields.io/badge/Conteneur-Docker-2496ED?logo=docker&logoColor=white)
+
 Application interactive de scoring d'attrition client (churn), de segmentation comportementale et de priorisation du revenu mensuel exposé, développée en Python et déployée sur Streamlit Community Cloud.
 
 🔗 **Démo en ligne :** [Ouvrir l'application Streamlit](https://shelder-sama-crm-churn-app-vewzex.streamlit.app/)
@@ -22,9 +28,11 @@ Le pipeline complet (`src/pipeline.py`) repose sur le jeu de données *Telco Cus
 * **Préparation & Feature Engineering :** nettoyage des données (`TotalCharges`), calcul du nombre de services actifs (`Active_Services_Count`), ratios d'engagement et d'ancienneté.
 * **Segmentation non supervisée (K-Means) :** regroupement de la base en profils homogènes (*Abonnés fidèles essentiels*, *Abonnés fidèles premium*, *Nouveaux gros payeurs*, *Nouveaux petits forfaits*).
 * **Modélisation prédictive (XGBoost) :**
-  * **ROC-AUC :** `0,8436`
-  * **PR-AUC :** `0,6630`
+  * **ROC-AUC :** `0,8441`
+  * **PR-AUC :** `0,6541`
+  * **Départs captés en ciblant les 20 % d'abonnés les plus risqués :** `52 %`
 * **Suivi des expériences (MLflow) :** chaque entraînement peut être enregistré (paramètres, métriques, jeu de données, modèle versionné) pour comparer les runs et recharger le modèle (voir plus bas).
+* **Industrialisation :** tests automatisés (pytest), image Docker et chaîne CI/CD GitHub Actions (tests, entraînement tracé avec MLflow, construction et publication de l'image).
 * **Explicabilité & Recommandations CRM :** extraction des facteurs clés par client et attribution automatique d'une action de rétention ciblée.
 
 ---
@@ -39,6 +47,9 @@ Le pipeline complet (`src/pipeline.py`) repose sur le jeu de données *Telco Cus
 * **Vue direction :** revenu exposé par segment, distribution du risque par contrat et plan d'action rétention chiffré (abonnés, revenu exposé, part du total).
 * **Segments & contrats :** carte de chaleur ancienneté × facture du revenu exposé, mix des contrats par segment et tableau de synthèse.
 * **Fiches clients & actions :** fiche individuelle (risque, facteurs observés, action suggérée) et liste prioritaire exportable en CSV (séparateur `;`, décimales à la française, compatible Excel).
+* **Modèle & MLOps :** performances du modèle sur le jeu de test (ROC-AUC, PR-AUC, départs captés, score de Brier), variables les plus influentes, hyperparamètres et chaîne MLOps. Ces chiffres sont lus dans `data/model_metrics.json`, régénéré à chaque entraînement.
+
+![Onglet Modèle & MLOps](docs/modele.png)
 
 > **À propos des probabilités :** le modèle est entraîné avec rééquilibrage des classes (`scale_pos_weight`). Ses probabilités ne sont pas calibrées et surestiment le taux de départ réel ; elles servent à classer les abonnés par priorité.
 
@@ -50,10 +61,13 @@ Le pipeline complet (`src/pipeline.py`) repose sur le jeu de données *Telco Cus
 app.py                   tableau de bord Streamlit
 src/pipeline.py          préparation, segmentation K-Means, modèle XGBoost, scoring
 src/tracking.py          suivi des expériences MLflow (activé avec --mlflow)
-data/                    données sources et scores (scored_customers.csv)
+data/                    données sources, scores (scored_customers.csv) et résumé du modèle (model_metrics.json)
+tests/                   tests du pipeline et de l'application (pytest)
+Dockerfile               image de l'application
+.github/workflows/ci.yml chaîne CI/CD GitHub Actions
 assets/style.css         habillage de l'interface
 .streamlit/config.toml   thème Streamlit
-docs/apercu.png          capture d'écran
+docs/                    captures d'écran
 ```
 
 ---
@@ -118,3 +132,36 @@ mlflow.set_tracking_uri("sqlite:///mlflow.db")
 model = mlflow.sklearn.load_model("models:/churn-xgboost/1")
 proba = model.predict_proba(X)[:, 1]   # X : variables préparées par src/pipeline.py
 ```
+
+---
+
+##  Docker
+
+```bash
+# Image publiée automatiquement par la CI/CD
+docker run -p 8501:8501 ghcr.io/shelder-sama/crm_churn:latest
+
+# Ou construction locale
+docker build -t crm-churn .
+docker run -p 8501:8501 crm-churn
+```
+
+L'application est alors accessible sur http://localhost:8501. L'image intègre une vérification de santé (`/_stcore/health`) et tourne avec un utilisateur non root. Pour réentraîner le modèle pendant la construction : `docker build --build-arg RETRAIN=1 -t crm-churn .`
+
+---
+
+##  Tests et CI/CD
+
+```bash
+pip install -r requirements-dev.txt
+pytest -v
+```
+
+Les tests vérifient la préparation des données, la segmentation, la cohérence des scores, des performances minimales du modèle (ROC-AUC ≥ 0,82, PR-AUC ≥ 0,60) et le démarrage de l'application Streamlit.
+
+Le workflow GitHub Actions (`.github/workflows/ci.yml`) s'exécute à chaque push et pull request :
+
+1. **Tests** : pytest sur le pipeline et l'application.
+2. **Entraînement tracé avec MLflow** : réentraînement du modèle, enregistrement du run et du modèle dans le Model Registry, résultats MLflow publiés comme artefact du workflow.
+3. **Image Docker** : construction de l'image et vérification que l'application répond dans le conteneur.
+4. **Déploiement continu** (branche principale) : publication de l'image sur GitHub Container Registry (`ghcr.io/shelder-sama/crm_churn`). La démo Streamlit Community Cloud se redéploie automatiquement à chaque mise à jour de la branche principale.
