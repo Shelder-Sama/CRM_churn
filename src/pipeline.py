@@ -1,10 +1,17 @@
+import argparse
+import os
 from pathlib import Path
 import numpy as np
 import pandas as pd
 from sklearn.cluster import KMeans
 from sklearn.compose import ColumnTransformer
 from sklearn.impute import SimpleImputer
-from sklearn.metrics import average_precision_score, roc_auc_score
+from sklearn.metrics import (
+    average_precision_score,
+    brier_score_loss,
+    log_loss,
+    roc_auc_score,
+)
 from sklearn.model_selection import train_test_split
 from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import OneHotEncoder, StandardScaler
@@ -47,12 +54,17 @@ def load_and_clean_data(csv_path: Path) -> pd.DataFrame:
     return df
 
 
+N_CLUSTERS = 4
+TEST_SIZE = 0.2
+RANDOM_STATE = 42
+
+
 def add_customer_segments(df: pd.DataFrame) -> pd.DataFrame:
     seg_features = ["tenure", "MonthlyCharges", "Active_Services_Count"]
     scaler = StandardScaler()
     X_seg = scaler.fit_transform(df[seg_features])
 
-    kmeans = KMeans(n_clusters=4, random_state=42, n_init=10)
+    kmeans = KMeans(n_clusters=N_CLUSTERS, random_state=RANDOM_STATE, n_init=10)
     raw_clusters = kmeans.fit_predict(X_seg)
 
     df = df.copy()
@@ -81,6 +93,11 @@ def add_customer_segments(df: pd.DataFrame) -> pd.DataFrame:
 
 
 def train_and_score(df: pd.DataFrame):
+    """Entraîne le modèle XGBoost et score toute la base.
+
+    Renvoie (scores, métriques de test, éléments du run) ; ce dernier
+    dictionnaire sert au suivi MLflow (paramètres, pipeline entraîné, etc.).
+    """
     drop_cols = {"customerID", "Churn", "Churn_Flag", "Segment_Client"}
     feature_cols = [c for c in df.columns if c not in drop_cols]
 
@@ -91,7 +108,7 @@ def train_and_score(df: pd.DataFrame):
     cat_cols = [c for c in feature_cols if c not in num_cols]
 
     X_train, X_test, y_train, y_test = train_test_split(
-        X, y, test_size=0.2, random_state=42, stratify=y
+        X, y, test_size=TEST_SIZE, random_state=RANDOM_STATE, stratify=y
     )
 
     preprocessor = ColumnTransformer(
@@ -121,16 +138,16 @@ def train_and_score(df: pd.DataFrame):
 
     pos_weight = (y_train == 0).sum() / max((y_train == 1).sum(), 1)
 
-    model = XGBClassifier(
-        n_estimators=200,
-        max_depth=4,
-        learning_rate=0.05,
-        subsample=0.8,
-        colsample_bytree=0.8,
-        scale_pos_weight=pos_weight,
-        eval_metric="logloss",
-        random_state=42,
-    )
+    xgb_params = {
+        "n_estimators": 200,
+        "max_depth": 4,
+        "learning_rate": 0.05,
+        "subsample": 0.8,
+        "colsample_bytree": 0.8,
+        "eval_metric": "logloss",
+        "random_state": RANDOM_STATE,
+    }
+    model = XGBClassifier(scale_pos_weight=pos_weight, **xgb_params)
 
     clf_pipeline = Pipeline(
         steps=[
@@ -142,10 +159,21 @@ def train_and_score(df: pd.DataFrame):
     clf_pipeline.fit(X_train, y_train)
 
     test_proba = clf_pipeline.predict_proba(X_test)[:, 1]
+    train_proba = clf_pipeline.predict_proba(X_train)[:, 1]
     metrics = {
         "roc_auc": round(float(roc_auc_score(y_test, test_proba)), 4),
         "pr_auc": round(float(average_precision_score(y_test, test_proba)), 4),
+        "log_loss": round(float(log_loss(y_test, test_proba)), 4),
+        "brier_score": round(float(brier_score_loss(y_test, test_proba)), 4),
+        "roc_auc_train": round(float(roc_auc_score(y_train, train_proba)), 4),
     }
+
+    # Part des départs réels captée en ciblant les 20 % d'abonnés les plus risqués
+    top_n = max(int(np.ceil(0.2 * len(y_test))), 1)
+    top_idx_test = np.argsort(test_proba)[::-1][:top_n]
+    metrics["recall_top20pct"] = round(
+        float(y_test.to_numpy()[top_idx_test].sum() / max(y_test.sum(), 1)), 4
+    )
 
     scored = df.copy()
     scored["Churn_Probability"] = clf_pipeline.predict_proba(X)[:, 1]
@@ -199,21 +227,90 @@ def train_and_score(df: pd.DataFrame):
         "Churn",
     ]
     available_cols = [c for c in cols_to_keep if c in scored.columns]
-    return scored[available_cols].sort_values("Churn_Probability", ascending=False), metrics
+
+    run_details = {
+        "pipeline": clf_pipeline,
+        "params": {
+            **{f"xgb_{k}": v for k, v in xgb_params.items()},
+            "xgb_scale_pos_weight": round(float(pos_weight), 4),
+            "test_size": TEST_SIZE,
+            "split_random_state": RANDOM_STATE,
+            "kmeans_n_clusters": N_CLUSTERS,
+            "n_features_num": len(num_cols),
+            "n_features_cat": len(cat_cols),
+            "n_train": len(X_train),
+            "n_test": len(X_test),
+            "churn_rate_train": round(float(y_train.mean()), 4),
+        },
+        "X_sample": X_test.head(5),
+        "feature_importance": pd.DataFrame(
+            {"feature": all_feature_names, "importance": importances}
+        ).sort_values("importance", ascending=False),
+    }
+
+    scored_out = scored[available_cols].sort_values("Churn_Probability", ascending=False)
+    return scored_out, metrics, run_details
+
+
+def parse_args(base_dir: Path) -> argparse.Namespace:
+    parser = argparse.ArgumentParser(
+        description="Scoring churn : segmentation K-Means, modèle XGBoost, export des scores."
+    )
+    parser.add_argument(
+        "--mlflow",
+        action="store_true",
+        help="Enregistre le run dans MLflow (paramètres, métriques, modèle).",
+    )
+    parser.add_argument(
+        "--tracking-uri",
+        default=os.environ.get("MLFLOW_TRACKING_URI", f"sqlite:///{(base_dir / 'mlflow.db').as_posix()}"),
+        help="URI du serveur de suivi MLflow (par défaut : base SQLite locale mlflow.db).",
+    )
+    parser.add_argument(
+        "--experiment",
+        default="churn-telco",
+        help="Nom de l'expérience MLflow.",
+    )
+    parser.add_argument("--run-name", default=None, help="Nom du run MLflow.")
+    parser.add_argument(
+        "--register-model",
+        default=None,
+        metavar="NOM",
+        help="Enregistre aussi le modèle dans le Model Registry sous ce nom.",
+    )
+    return parser.parse_args()
 
 
 def main():
     base_dir = Path(__file__).resolve().parent.parent
+    args = parse_args(base_dir)
     input_csv = base_dir / "data" / "WA_Fn-UseC_-Telco-Customer-Churn.csv"
     output_csv = base_dir / "data" / "scored_customers.csv"
 
     df_clean = load_and_clean_data(input_csv)
     df_segmented = add_customer_segments(df_clean)
-    scored_df, metrics = train_and_score(df_segmented)
+    scored_df, metrics, run_details = train_and_score(df_segmented)
 
     scored_df.to_csv(output_csv, index=False)
     print(f"Fichier généré : {output_csv} ({len(scored_df)} lignes)")
     print(f"Performances sur le jeu de test -> ROC-AUC : {metrics['roc_auc']} | PR-AUC : {metrics['pr_auc']}")
+
+    if args.mlflow:
+        # Import local : MLflow n'est pas nécessaire pour l'application Streamlit
+        from tracking import log_run
+
+        run_id = log_run(
+            tracking_uri=args.tracking_uri,
+            experiment=args.experiment,
+            run_name=args.run_name,
+            dataset=df_segmented,
+            dataset_source=input_csv,
+            metrics=metrics,
+            run_details=run_details,
+            scored_csv=output_csv,
+            registered_model_name=args.register_model,
+        )
+        print(f"Run MLflow enregistré : {run_id} (expérience « {args.experiment} »)")
 
 
 if __name__ == "__main__":

@@ -24,6 +24,7 @@ Le pipeline complet (`src/pipeline.py`) repose sur le jeu de données *Telco Cus
 * **Modélisation prédictive (XGBoost) :**
   * **ROC-AUC :** `0,8436`
   * **PR-AUC :** `0,6630`
+* **Suivi des expériences (MLflow) :** chaque entraînement peut être enregistré (paramètres, métriques, jeu de données, modèle versionné) pour comparer les runs et recharger le modèle (voir plus bas).
 * **Explicabilité & Recommandations CRM :** extraction des facteurs clés par client et attribution automatique d'une action de rétention ciblée.
 
 ---
@@ -48,6 +49,7 @@ Le pipeline complet (`src/pipeline.py`) repose sur le jeu de données *Telco Cus
 ```
 app.py                   tableau de bord Streamlit
 src/pipeline.py          préparation, segmentation K-Means, modèle XGBoost, scoring
+src/tracking.py          suivi des expériences MLflow (activé avec --mlflow)
 data/                    données sources et scores (scored_customers.csv)
 assets/style.css         habillage de l'interface
 .streamlit/config.toml   thème Streamlit
@@ -74,4 +76,45 @@ pip install -r requirements.txt
 # Générer les scores et lancer l'application
 python src/pipeline.py
 streamlit run app.py
+```
+
+---
+
+##  Suivi des expériences avec MLflow
+
+L'entraînement peut être tracé avec [MLflow](https://mlflow.org/). MLflow n'est pas nécessaire pour l'application Streamlit : il s'installe à part.
+
+```bash
+pip install -r requirements-mlflow.txt
+
+# Entraîner le modèle et enregistrer le run
+python src/pipeline.py --mlflow
+
+# Optionnel : versionner le modèle dans le Model Registry
+python src/pipeline.py --mlflow --run-name xgb-baseline --register-model churn-xgboost
+
+# Explorer et comparer les runs (http://127.0.0.1:5000)
+mlflow ui --backend-store-uri sqlite:///mlflow.db
+```
+
+Chaque run enregistre :
+
+| Élément | Contenu |
+|---|---|
+| **Paramètres** | hyperparamètres XGBoost (`n_estimators`, `max_depth`, `learning_rate`, `subsample`, `colsample_bytree`, `scale_pos_weight`), taille du jeu de test, graine, nombre de segments K-Means, nombre de variables |
+| **Métriques (jeu de test)** | `roc_auc`, `pr_auc`, `log_loss`, `brier_score`, `recall_top20pct` (part des départs captés en ciblant les 20 % d'abonnés les plus risqués) et `roc_auc_train` pour surveiller le surapprentissage |
+| **Jeu de données** | jeu *Telco Customer Churn* avec son empreinte (traçabilité des données d'entraînement) |
+| **Modèle** | pipeline scikit-learn complet (prétraitement + XGBoost) avec signature d'entrée et exemple, rechargeable via `mlflow.sklearn.load_model` ou servi avec `mlflow models serve` |
+| **Artefacts** | importance des variables et fichier de scores `scored_customers.csv` |
+
+Par défaut, les runs sont stockés dans une base SQLite locale (`mlflow.db`, ignorée par Git). Pour utiliser un serveur MLflow distant : `--tracking-uri http://mon-serveur:5000` ou la variable d'environnement `MLFLOW_TRACKING_URI`.
+
+Recharger le modèle enregistré :
+
+```python
+import mlflow
+
+mlflow.set_tracking_uri("sqlite:///mlflow.db")
+model = mlflow.sklearn.load_model("models:/churn-xgboost/1")
+proba = model.predict_proba(X)[:, 1]   # X : variables préparées par src/pipeline.py
 ```
