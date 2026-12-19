@@ -1,0 +1,3 @@
+# Dépendances de test (CI)
+-r requirements.txt
+pytest>=8.0

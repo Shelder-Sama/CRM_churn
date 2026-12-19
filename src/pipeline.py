@@ -1,5 +1,7 @@
 import argparse
+import json
 import os
+from datetime import datetime, timezone
 from pathlib import Path
 import numpy as np
 import pandas as pd
@@ -252,6 +254,26 @@ def train_and_score(df: pd.DataFrame):
     return scored_out, metrics, run_details
 
 
+def write_model_card(path: Path, metrics: dict, run_details: dict, top_n: int = 10) -> None:
+    """Écrit un résumé du modèle (métriques, paramètres, variables clés) lu par l'application."""
+    import sklearn
+    import xgboost
+
+    importance = run_details["feature_importance"].head(top_n)
+    card = {
+        "trained_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "model": "XGBClassifier",
+        "versions": {"xgboost": xgboost.__version__, "scikit-learn": sklearn.__version__},
+        "metrics": metrics,
+        "params": run_details["params"],
+        "top_features": [
+            {"feature": f, "importance": round(float(v), 4)}
+            for f, v in zip(importance["feature"], importance["importance"])
+        ],
+    }
+    path.write_text(json.dumps(card, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+
+
 def parse_args(base_dir: Path) -> argparse.Namespace:
     parser = argparse.ArgumentParser(
         description="Scoring churn : segmentation K-Means, modèle XGBoost, export des scores."
@@ -286,12 +308,14 @@ def main():
     args = parse_args(base_dir)
     input_csv = base_dir / "data" / "WA_Fn-UseC_-Telco-Customer-Churn.csv"
     output_csv = base_dir / "data" / "scored_customers.csv"
+    model_card = base_dir / "data" / "model_metrics.json"
 
     df_clean = load_and_clean_data(input_csv)
     df_segmented = add_customer_segments(df_clean)
     scored_df, metrics, run_details = train_and_score(df_segmented)
 
     scored_df.to_csv(output_csv, index=False)
+    write_model_card(model_card, metrics, run_details)
     print(f"Fichier généré : {output_csv} ({len(scored_df)} lignes)")
     print(f"Performances sur le jeu de test -> ROC-AUC : {metrics['roc_auc']} | PR-AUC : {metrics['pr_auc']}")
 
